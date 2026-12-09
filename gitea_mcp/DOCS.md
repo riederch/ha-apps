@@ -1,6 +1,6 @@
 # Gitea MCP
 
-Diese App ist ein schlanker Home-Assistant-Wrapper um den offiziellen Gitea MCP Server `1.11.0`.
+Diese App ist ein schlanker Home-Assistant-Wrapper um den offiziellen Gitea MCP Server `1.13.0`.
 Sie startet den Upstream-Server im Streamable-HTTP-Modus und reicht den vom MCP-Client gesendeten Bearer-Token pro Request an Gitea weiter. Der Token wird nicht in der Home-Assistant-App-Konfiguration gespeichert.
 
 ## Voraussetzungen
@@ -82,13 +82,13 @@ MCP-Client
     |
     | Authorization: Bearer <GITEA_TOKEN>
     v
-Gitea MCP 1.11.0 :8080/mcp
+Gitea MCP 1.13.0 :8080/mcp
     |
     v
 Gitea
 ```
 
-Die App enthält keinen eigenen Fork des MCP-Servers und kompiliert keinen fremden Quellcode. Das offizielle Multi-Arch-Image `docker.gitea.com/gitea-mcp-server:1.11.0` dient als Binärquelle; der lokale Wrapper ergänzt nur Home-Assistant-Konfiguration und Startparameter.
+Die App enthält keinen eigenen Fork des MCP-Servers und kompiliert keinen fremden Quellcode. Das offizielle Multi-Arch-Image `docker.gitea.com/gitea-mcp-server:1.13.0` dient als Binärquelle; der lokale Wrapper ergänzt nur Home-Assistant-Konfiguration und Startparameter.
 
 ## ChatGPT
 
@@ -149,3 +149,13 @@ Fuer grosse Archive Git LFS oder Objektspeicher bevorzugen.
 
 Rollback: zur vorherigen App-Version `1.8.0-rch2` wechseln. Keine
 Migration von Gitea-Daten erforderlich.
+
+
+## 2026-12-09 – Gitea MCP `1.11.0-rch1` → `1.13.0-rch1`
+
+- Candidate pin `docker.gitea.com/gitea-mcp-server:1.13.0`; official Docker Hub lists AMD64 and ARM64, exact existing registry tag must pass both CI builds. No unpinned fallback.
+- Keep wrapper, bridge, structured file reads, binary upload, read-only and bearer forwarding; no local database migration.
+- Require CLI/build checks and bridge regressions. Operator: reconnect clients, check `tools/list`, file chunks, invalid bearer, read-only and controlled binary upload with SHA-256.
+- Rollback: reinstall `1.11.0-rch1` and reconnect clients.
+
+Source: https://hub.docker.com/r/gitea/gitea-mcp-server/tags

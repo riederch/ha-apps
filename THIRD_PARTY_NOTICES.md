@@ -17,8 +17,8 @@ The local app definition intentionally retains the upstream image so that Home A
 The `gitea_mcp` app wraps the official Gitea MCP server:
 
 - Project: `gitea.com/gitea/gitea-mcp`
-- Runtime version: `1.8.0`
-- Image source: `docker.gitea.com/gitea-mcp-server:1.8.0`
+- Runtime version: `1.13.0`
+- Image source: `docker.gitea.com/gitea-mcp-server:1.13.0`
 - Upstream license: MIT
 
 The Home Assistant app does not maintain a source fork of Gitea MCP. It copies the official `gitea-mcp` binary into a small Alpine wrapper image and adds only Home Assistant configuration/startup handling. Existing app options and the `/mcp` endpoint are retained across the 1.6.0 to 1.8.0 migration.
