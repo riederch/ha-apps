@@ -1,5 +1,13 @@
 # Migrationen
 
+## 2026-12-09 – Cloudflared Origin Auth `7.0.21-rch2` → `7.0.23-rch1`
+
+- Base app `7.0.23` includes cloudflared `2026.11.2`; upstream prepare script content matches v7.0.21. Preserve local fail-closed guards, credential redaction, app options, protected loopback routes and persistent tunnel files.
+- Require both architecture builds, prepare-import and auth regression tests. Back up before installation; verify 401 for missing/invalid Basic and Bearer credentials, valid access, unprotected access, tunnel reconnect and rejection of remote tunnel with local auth. Origin TLS verification (#41) remains unchanged.
+- Rollback: stop app, restore `7.0.21-rch2` and matching app data; verify protected ingress before reconnecting clients.
+
+Source: https://github.com/homeassistant-apps/app-cloudflared/releases/tag/v7.0.23
+
 ## 2026-11-11 – Vaultwarden `0.29.1` → `0.29.2` / Server `1.37.4` → `1.37.5`
 
 - **Security:** Upstream Vaultwarden 1.37.5 fixes website-icon and emergency-access issues (advisories GHSA-x9cq-f669-vrr4, GHSA-9pjj-f9g5-3x4c).

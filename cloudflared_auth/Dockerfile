@@ -1,11 +1,11 @@
 ARG BUILD_ARCH=amd64
-ARG UPSTREAM_VERSION=7.0.21
+ARG UPSTREAM_VERSION=7.0.23
 FROM ghcr.io/homeassistant-apps/cloudflared/${BUILD_ARCH}:${UPSTREAM_VERSION}
 
 USER root
 
 ARG BUILD_ARCH=amd64
-# Upstream app 7.0.21 packages cloudflared 2026.10.7, retaining the
+# Upstream app 7.0.23 packages cloudflared 2026.11.2, retaining the
 # certificate trust security fix. Avoid a second, unchecked binary download.
 RUN apk add --no-cache nginx \
     && mv /etc/s6-overlay/s6-rc.d/prepare/run.sh /etc/s6-overlay/s6-rc.d/prepare/run-upstream.sh \
