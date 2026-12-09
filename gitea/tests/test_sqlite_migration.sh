@@ -104,8 +104,10 @@ run_cli() {
     "$image" -ec "$cli" gitea-ci "$@"
 }
 check_version() {
-  local image="$1" data="$2" expected="$3" actual
-  actual="$(run_cli "$image" "$data" --version | awk '/^Gitea version / {print $3}')"
+  local image="$1" data="$2" expected="$3" actual output
+  output="$(run_cli "$image" "$data" --version 2>&1)"
+  printf 'Runtime version response: %s\n' "$output"
+  actual="$(awk 'tolower($1) == "gitea" && tolower($2) ~ /^version:?$/ {print $3; exit} tolower($1) == "version:" && NF > 1 {print $2; exit}' <<<"$output")"
   case "$actual" in
     "$expected"|"$expected"+*|"$expected"-*) ;;
     *) echo "Unexpected runtime version: $actual (expected $expected)" >&2; return 1 ;;
