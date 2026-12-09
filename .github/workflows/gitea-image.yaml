@@ -48,3 +48,23 @@ jobs:
             printf 'Image: `%s`\n\nPlatform: `%s`\n\nRepository digests: `%s`\n' "$image" "$actual" "$digests"
             echo "Image pull and architecture check only. No container started; no migration or live data verified."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  migration-smoke:
+    name: Gitea synthetic SQLite migration (amd64)
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Rehearse migration and restore using disposable data
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_version=1.27.2
+          target_version="$(sed -n 's/^version: "\([0-9][0-9.]*\)"$/\1/p' gitea/config.yaml)"
+          [[ "$target_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$source_version" == "$target_version" ]]; then
+            echo "Baseline version; no migration tested."
+            exit 0
+          fi
+          bash gitea/tests/test_sqlite_migration.sh "$source_version" "$target_version"

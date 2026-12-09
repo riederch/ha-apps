@@ -60,6 +60,12 @@ und [Gitea 28.3.0](https://blog.gitea.com/release-of-28.3.0/).
 
 Der Workflow `Gitea upstream image verification` liest den gepinnten Tag aus `gitea/config.yaml`, lädt beide vorgesehenen HA-Images (`linux/amd64`, `linux/arm64`), prüft die Architektur und protokolliert die Repository-Digests. Es werden keine Container gestartet und keine Images veröffentlicht. Ein erfolgreicher Workflow belegt nur Image-Verfügbarkeit und Architektur; Git-Version, Restore, DB-Migration und Live-Abnahme bleiben Pflichtprüfungen.
 
+## Synthetischer SQLite-Migrations- und Restore-Test (CI)
+
+Der zusätzliche AMD64-Job verwendet die gepinnten AlexBelgium-Images 1.27.2 und 28.4.0, verifiziert Gitea- und Git-Version, erzeugt einen künstlichen Benutzer, ein privates Repository und ein Issue in einer temporären SQLite-Datenbank. Er prüft Datenbankintegrität, API-Datensätze und Git-Objekte vor/nach der Migration und nach Rücksicherung eines konsistenten, getrennten Snapshots. Container laufen mit `--network none`, ohne Host-Port oder Supervisor-Zugriff. Das Testverfahren ist auf ephemere GitHub-Actions-Runner beschränkt.
+
+**Abgrenzung:** Es wird nur die Gitea-Runtime des tatsächlichen HA-Images getestet, nicht der HA/S6-Startwrapper, ARM64-Laufzeit, externe Datenbanken, echte `app.ini`, SSH, Runner, Webhooks oder produktive Daten. Auch bei grüner CI bleiben Gate 1–3 und die unabhängige Freigabe Pflicht. Falls zuerst 1.27.3 installiert wird, die CI-Ausgangsversion entsprechend ergänzen und erneut testen.
+
 ## Backup und Wiederherstellung (Gate 1)
 
 1. Wartungsfenster definieren; aktive Pushes, Webhooks, Mirrors und Actions-Jobs pausieren.
