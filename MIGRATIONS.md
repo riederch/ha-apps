@@ -1,5 +1,14 @@
 # Migrationen
 
+## 2026-12-09 – Gitea `1.27.2` → `1.27.3` (optional interim security patch)
+
+- Same 1.27 release line, correcting Actions authorization, API token scopes and other security issues. Upstream AlexBelgium manifest at commit `1110d02d22e134d97a8b3f34849601e7cefadf0a` pins 1.27.3. No new privileges, options, or data mappings.
+- This is an interim candidate if the Gitea 28.4.0 migration in #51 is delayed, **not** a substitute for that migration or for its later security fixes. Do not merge both candidates independently; if this patch is merged, rebase #51 on the actual deployed source version and repeat acceptance.
+- Require the release gate and exact upstream image checks for AMD64 and ARM64, independent review, a consistent backup (including external DB/storage if present), and a tested restore before installation. Verify login, SSH/HTTPS clone and push, API/MCP and a trusted existing Actions workflow. No automatic deployment.
+- Rollback: stop Gitea and restore the matching pre-upgrade data/configuration/database with image 1.27.2. Do not downgrade against potentially migrated data. Keep the 28-series configuration and retention decisions separate.
+
+Sources: https://blog.gitea.com/release-of-1.27.3/ and https://github.com/alexbelgium/hassio-addons/commit/1110d02d22e134d97a8b3f34849601e7cefadf0a
+
 ## 2026-11-11 – Vaultwarden `0.29.1` → `0.29.2` / Server `1.37.4` → `1.37.5`
 
 - **Security:** Upstream Vaultwarden 1.37.5 fixes website-icon and emergency-access issues (advisories GHSA-x9cq-f669-vrr4, GHSA-9pjj-f9g5-3x4c).
