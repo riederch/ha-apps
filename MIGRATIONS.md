@@ -1,5 +1,13 @@
 # Migrationen
 
+## 2026-12-09 – Cloudflared Origin Auth `7.0.21-rch2` → `7.0.23-rch1`
+
+- Base app `7.0.23` includes cloudflared `2026.11.2`; upstream prepare script content matches v7.0.21. Preserve local fail-closed guards, credential redaction, app options, protected loopback routes and persistent tunnel files.
+- Require both architecture builds, prepare-import and auth regression tests. Back up before installation; verify 401 for missing/invalid Basic and Bearer credentials, valid access, unprotected access, tunnel reconnect and rejection of remote tunnel with local auth. Origin TLS verification (#41) remains unchanged.
+- Rollback: stop app, restore `7.0.21-rch2` and matching app data; verify protected ingress before reconnecting clients.
+
+Source: https://github.com/homeassistant-apps/app-cloudflared/releases/tag/v7.0.23
+
 ## 2026-11-11 – Vaultwarden `0.29.1` → `0.29.2` / Server `1.37.4` → `1.37.5`
 
 - **Security:** Upstream Vaultwarden 1.37.5 fixes website-icon and emergency-access issues (advisories GHSA-x9cq-f669-vrr4, GHSA-9pjj-f9g5-3x4c).
@@ -11,6 +19,15 @@
 **Rollback:** Stop the app, restore the matching database snapshot and (if required) app data from the full backup, then run the previous app image. Do not start 1.37.4 on a database migrated by 1.37.5 without restoring the backup first.
 
 
+
+## 2026-12-09 – Gitea MCP `1.11.0-rch1` → `1.13.0-rch1`
+
+- Candidate pin `docker.gitea.com/gitea-mcp-server:1.13.0`; official Docker Hub lists AMD64 and ARM64, exact existing registry tag must pass both CI builds. No unpinned fallback.
+- Keep wrapper, bridge, structured file reads, binary upload, read-only and bearer forwarding; no local database migration.
+- Require CLI/build checks and bridge regressions. Operator: reconnect clients, check `tools/list`, file chunks, invalid bearer, read-only and controlled binary upload with SHA-256.
+- Rollback: reinstall `1.11.0-rch1` and reconnect clients.
+
+Source: https://hub.docker.com/r/gitea/gitea-mcp-server/tags
 
 ## 2026-11-11 – Gitea MCP `1.8.0-rch3` → `1.11.0-rch1`
 
