@@ -43,3 +43,8 @@ Diese Definition verwendet das von AlexBelgium gepflegte Gitea-App-Image. Dadurc
 - Rollback: stop Gitea and restore the matching pre-upgrade data/configuration/database with image 1.27.2. Do not downgrade against potentially migrated data. Keep the 28-series configuration and retention decisions separate.
 
 Sources: https://blog.gitea.com/release-of-1.27.3/ and https://github.com/alexbelgium/hassio-addons/commit/1110d02d22e134d97a8b3f34849601e7cefadf0a
+
+
+### Synthetischer Migrations- und Restore-Test (CI)
+
+Der AMD64-Job in `.github/workflows/gitea-image.yaml` prüft die tatsächlichen HA-Image-Binaries 1.27.2 und 1.27.3. Er legt ausschließlich temporäre SQLite-Testdaten mit Benutzer, privatem Repository und Issue an und vergleicht API-Daten, Git-Objekte und Datenbankintegrität vor/nach Upgrade und nach Rücksicherung eines getrennten Snapshots. Die Container haben keinen externen Netzwerkzugriff, keine veröffentlichten Ports und keinen Supervisor-Zugriff. Das ist kein Test des HA/S6-Startwrappers, der ARM64-Runtime, externer Datenbanken oder der tatsächlichen Installation. Produktiver Backup-/Restore-Nachweis und Freigabe bleiben erforderlich.
