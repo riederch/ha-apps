@@ -123,5 +123,14 @@ If any of these stages fails, the app stops instead of starting with an unprotec
 
 ## Upstream
 
-Current overlay base: `homeassistant-apps/app-cloudflared` 7.0.21.
-Cloudflared runtime: `2026.10.7`.
+Current overlay base: `homeassistant-apps/app-cloudflared` 7.0.23.
+Cloudflared runtime: `2026.11.2`.
+
+
+## 2026-12-09 – Cloudflared Origin Auth `7.0.21-rch2` → `7.0.23-rch1`
+
+- Base app `7.0.23` includes cloudflared `2026.11.2`; upstream prepare script content matches v7.0.21. Preserve local fail-closed guards, credential redaction, app options, protected loopback routes and persistent tunnel files.
+- Require both architecture builds, prepare-import and auth regression tests. Back up before installation; verify 401 for missing/invalid Basic and Bearer credentials, valid access, unprotected access, tunnel reconnect and rejection of remote tunnel with local auth. Origin TLS verification (#41) remains unchanged.
+- Rollback: stop app, restore `7.0.21-rch2` and matching app data; verify protected ingress before reconnecting clients.
+
+Source: https://github.com/homeassistant-apps/app-cloudflared/releases/tag/v7.0.23
