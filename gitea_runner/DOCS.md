@@ -1,12 +1,12 @@
 # Gitea Runner
 
-Diese Home-Assistant-App stellt den offiziellen **Gitea Runner 5.4.1** als bewusst schlanken Host-Mode-Runner bereit.
+Diese Home-Assistant-App stellt den offiziellen **Gitea Runner 6.2.0** als bewusst schlanken Host-Mode-Runner bereit.
 
 Der Runner ist fuer vertrauenswuerdige, leichte Workflows gedacht, die direkt im App-Container ausgefuehrt werden. Er bekommt **keinen Docker-Socket, keinen Supervisor-Zugriff und keine privilegierten Rechte**.
 
 ## Warum Host-Mode?
 
-Fuer die gemeinsamen Knowledge-Base-Workflows werden vor allem Git, Shell, Python 3 und der in Gitea Runner 5 enthaltene `builtin:checkout` benoetigt. Dafuer ist kein Docker-in-Docker erforderlich.
+Fuer die gemeinsamen Knowledge-Base-Workflows werden Git, Shell und Python 3 benoetigt. Runner 6 entfernt `builtin:checkout`. Vor dem Upgrade muessen alle zugewiesenen Workflows auf eine freigegebene, gepinnte Checkout-Action umgestellt werden. Dafuer ist kein Docker-in-Docker erforderlich.
 
 Der Standard-Label ist:
 
@@ -91,10 +91,20 @@ liegen. Ein CI-Container-Build ersetzt diesen Laufzeittest nicht.
 
 ## Runtime
 
-- Home Assistant app: `5.4.1-rch1`
-- Gitea Runner: `5.4.1`
+- Home Assistant app: `6.2.0-rch1`
+- Gitea Runner: `6.2.0`
 - Python: `3.x` (Alpine package)
-- Upstream image: `docker.io/gitea/runner:5.4.1`
+- Upstream image: `docker.io/gitea/runner:6.2.0`
 - Architectures: `amd64`, `aarch64`
 - Default label: `ha-runner:host`
 - Persistent state: `/data/.runner`
+
+
+## 2026-12-09 – Gitea Runner `5.4.1-rch1` → `6.2.0-rch1` (blocked pending workflow migration)
+
+- Candidate `docker.io/gitea/runner:6.2.0`. Runner 6 requires Gitea >= 1.26.2 and removes `builtin:checkout`.
+- Before merge or rollout: inventory every assigned workflow, migrate `builtin:checkout` to a reviewed, pinned checkout action, validate on the intended job environment and verify permissions. No external repository workflow is changed by this PR.
+- Keep `/data/.runner`, `/data/.ha-runner-instance`, labels, clean-env allowlist and unprivileged host mode. Finish jobs and back up before restart. Require both builds, CLI flags and environment regression test; then validate a trusted live checkout job and absence of HA tokens.
+- Rollback: `5.4.1-rch1` with original registration; ensure migrated workflows remain compatible or restore reviewed previous revisions.
+
+Sources: https://docs.gitea.com/runner/ and https://hub.docker.com/r/gitea/runner/tags

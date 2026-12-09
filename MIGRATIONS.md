@@ -23,6 +23,15 @@
 
 
 
+## 2026-12-09 – Gitea Runner `5.4.1-rch1` → `6.2.0-rch1` (blocked pending workflow migration)
+
+- Candidate `docker.io/gitea/runner:6.2.0`. Runner 6 requires Gitea >= 1.26.2 and removes `builtin:checkout`.
+- Before merge or rollout: inventory every assigned workflow, migrate `builtin:checkout` to a reviewed, pinned checkout action, validate on the intended job environment and verify permissions. No external repository workflow is changed by this PR.
+- Keep `/data/.runner`, `/data/.ha-runner-instance`, labels, clean-env allowlist and unprivileged host mode. Finish jobs and back up before restart. Require both builds, CLI flags and environment regression test; then validate a trusted live checkout job and absence of HA tokens.
+- Rollback: `5.4.1-rch1` with original registration; ensure migrated workflows remain compatible or restore reviewed previous revisions.
+
+Sources: https://docs.gitea.com/runner/ and https://hub.docker.com/r/gitea/runner/tags
+
 ## 2026-11-11 – Gitea Runner `5.0.0-rch3` → `5.4.1-rch1`
 
 - Official upstream runtime: `docker.io/gitea/runner:5.4.1` for `amd64` and `aarch64`. The supported CLI flags `register --token-file`, `--no-interactive` and `daemon --labels` remain documented in the runner 5.x series.

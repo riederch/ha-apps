@@ -28,8 +28,8 @@ The Home Assistant app does not maintain a source fork of Gitea MCP. It copies t
 The `gitea_runner` app wraps the official Gitea Runner:
 
 - Project: `gitea.com/gitea/runner`
-- Runtime version: `5.0.0`
-- Image source: `docker.io/gitea/runner:5.0.0`
+- Runtime version: `6.2.0`
+- Image source: `docker.io/gitea/runner:6.2.0`
 - Upstream license: MIT
 
 The Home Assistant app does not maintain a source fork of Gitea Runner. It uses the official runner image and adds only Home Assistant configuration, persistent registration handling, and a deliberately unprivileged host-mode execution profile.
