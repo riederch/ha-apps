@@ -1,10 +1,12 @@
-# Gitea 1.27.2 → 28.3.0: Migrations- und Abnahmeplan
+# Gitea 1.27.2 → 28.4.0: Migrations- und Abnahmeplan
 
-Stand: 2026-11-11 · Status: **Vorbereitung, kein freigegebenes Deployment**
+Stand: 2026-12-09 · Status: **Draft-Kandidat, kein freigegebenes Deployment**
+
+Der neue Runtime-Kandidat ist ausschließlich auf einem Draft-PR vorgesehen; `main` und produktive Installation bleiben bis zur Erfüllung aller unten genannten Pflichtprüfungen unverändert. 28.4.0 schließt weitere Sicherheitslücken; siehe https://blog.gitea.com/release-of-28.4.0/. Der Upstream-App-Manifeststand wurde auf 28.4.0 geprüft, ein Image-Pull oder Restore ist noch nicht nachgewiesen.
 
 ## Anlass und Sicherheitspriorität
 
-Das Repository `riederch/ha-apps` pinnt die Home-Assistant-Gitea-App derzeit auf `1.27.2`. Das betreuende Upstream-App-Repository (`alexbelgium/hassio-addons`) nennt bereits `28.3.0`. **Gitea 28** ist der direkte Nachfolger der Reihe `1.27`: Die historische Versionsnummer `1.28` wurde auf `28` verkürzt. Trotzdem sind Breaking Changes und irreversible Datenbankmigrationen möglich.
+Das Repository `riederch/ha-apps` pinnt die Home-Assistant-Gitea-App derzeit auf `1.27.2`. Das betreuende Upstream-App-Repository (`alexbelgium/hassio-addons`) nennt bereits `28.4.0`. **Gitea 28** ist der direkte Nachfolger der Reihe `1.27`: Die historische Versionsnummer `1.28` wurde auf `28` verkürzt. Trotzdem sind Breaking Changes und irreversible Datenbankmigrationen möglich.
 
 Gitea 28.0 und 28.3 haben sicherheitsrelevante Korrekturen, unter anderem bei Actions-Freigaben, SSH, Tokens und Berechtigungen. Zeitnahes Upgrade vorbereiten, aber **nicht allein durch Änderung des Feldes `gitea/config.yaml:version` produktiv auslösen**.
 
@@ -21,7 +23,7 @@ Gitea 28.0 und 28.3 haben sicherheitsrelevante Korrekturen, unter anderem bei Ac
 - [ ] `[migrations]`- und `[security]`-Egress-Konfiguration überprüfen. Ab 28.x gelten neue Egress-Modi, Host-Listen und Port-Regeln. Bestehende `ALLOWED_DOMAINS`, `BLOCKED_DOMAINS`, `ALLOW_LOCALNETWORKS` / `ALLOWED_HOST_LIST` / `BLOCKED_HOST_LIST` ausdrücklich vergleichen; keine ungewollte Öffnung oder Blockade interner Dienste zulassen.
 - [ ] Aufbewahrung von Actions-Historie **entscheiden**: Gitea 28 löscht abgeschlossene Actions-Läufe standardmäßig nach **400 Tagen**. Wenn revisions-/auditrelevante Historie unverändert benötigt wird, vor Upgrade `[actions] RUN_RETENTION_DAYS = 0` setzen; ansonsten Aufbewahrungsfrist bewusst beschließen und dokumentieren.
 - [ ] Prüfen, ob Benutzer-Selbstregistrierung gewünscht ist: 28.x deaktiviert sie standardmäßig; falls benötigt, explizit `[service] DISABLE_REGISTRATION = false` setzen.
-- [ ] Git-Version im tatsächlich verwendeten Image verifizieren (Gitea 28 setzt Git ≥ 2.25 voraus); Abgleich von `ghcr.io/alexbelgium/gitea-{arch}` für AMD64/AArch64 und Version `28.3.0`.
+- [ ] Git-Version im tatsächlich verwendeten Image verifizieren (Gitea 28 setzt Git ≥ 2.25 voraus); Abgleich von `ghcr.io/alexbelgium/gitea-{arch}` für AMD64/AArch64 und Version `28.4.0`.
 - [ ] Eventuelle individuelle Templates, Webhooks, Mirroring, CI-Secrets und Proxy-Regeln dokumentieren. Live-Benachrichtigungen benötigen künftig den WebSocket-Pfad `/-/ws`; Weiterleitung von Upgrade-/Connection-Headern am Reverse Proxy prüfen.
 
 ## Zwischenmaßnahmen bis zum Gitea-28-Upgrade

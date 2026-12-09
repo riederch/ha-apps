@@ -1,5 +1,13 @@
 # Migrationen
 
+## 2026-12-09 – Gitea `1.27.2` → `28.4.0` (Draft, deployment blocked)
+
+- Security maintenance release; upstream AlexBelgium manifest lists `28.4.0`. No widened privileges or schema changes in the wrapper.
+- Preflight, real installation configuration, image architecture/pull verification, consistent backup including external data, isolated restore and acceptance are mandatory before merge or rollout; see `docs/gitea-28-migration-plan.md`. These are not verified yet.
+- Verify ROOT_URL, Egress, Actions retention, login, SSH/HTTPS clone and push, API/MCP, runner and workflow compatibility. On failure restore matching pre-upgrade data, config and DB together before restarting 1.27.2.
+
+Sources: https://blog.gitea.com/release-of-28.4.0/ and https://github.com/alexbelgium/hassio-addons/tree/master/gitea
+
 ## 2026-11-11 – Vaultwarden `0.29.1` → `0.29.2` / Server `1.37.4` → `1.37.5`
 
 - **Security:** Upstream Vaultwarden 1.37.5 fixes website-icon and emergency-access issues (advisories GHSA-x9cq-f669-vrr4, GHSA-9pjj-f9g5-3x4c).

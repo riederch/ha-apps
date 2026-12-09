@@ -33,3 +33,12 @@ Die Gitea-Konfiguration `app.ini` wird durch die zugrunde liegende App im App-Ko
 ## Herkunft
 
 Diese Definition verwendet das von AlexBelgium gepflegte Gitea-App-Image. Dadurch kann die App ausschließlich über dieses Repository installiert werden, während Build- und Laufzeitpflege weiterhin vom etablierten Upstream-Projekt stammen.
+
+
+## 2026-12-09 – Gitea `1.27.2` → `28.4.0` (Draft, deployment blocked)
+
+- Security maintenance release; upstream AlexBelgium manifest lists `28.4.0`. No widened privileges or schema changes in the wrapper.
+- Preflight, real installation configuration, image architecture/pull verification, consistent backup including external data, isolated restore and acceptance are mandatory before merge or rollout; see `docs/gitea-28-migration-plan.md`. These are not verified yet.
+- Verify ROOT_URL, Egress, Actions retention, login, SSH/HTTPS clone and push, API/MCP, runner and workflow compatibility. On failure restore matching pre-upgrade data, config and DB together before restarting 1.27.2.
+
+Sources: https://blog.gitea.com/release-of-28.4.0/ and https://github.com/alexbelgium/hassio-addons/tree/master/gitea
