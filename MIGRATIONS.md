@@ -20,6 +20,15 @@ Source: https://github.com/homeassistant-apps/app-cloudflared/releases/tag/v7.0.
 
 
 
+## 2026-12-09 – Gitea MCP `1.11.0-rch1` → `1.13.0-rch1`
+
+- Candidate pin `docker.gitea.com/gitea-mcp-server:1.13.0`; official Docker Hub lists AMD64 and ARM64, exact existing registry tag must pass both CI builds. No unpinned fallback.
+- Keep wrapper, bridge, structured file reads, binary upload, read-only and bearer forwarding; no local database migration.
+- Require CLI/build checks and bridge regressions. Operator: reconnect clients, check `tools/list`, file chunks, invalid bearer, read-only and controlled binary upload with SHA-256.
+- Rollback: reinstall `1.11.0-rch1` and reconnect clients.
+
+Source: https://hub.docker.com/r/gitea/gitea-mcp-server/tags
+
 ## 2026-11-11 – Gitea MCP `1.8.0-rch3` → `1.11.0-rch1`
 
 - Pinnt die offizielle Container-Binärquelle `docker.gitea.com/gitea-mcp-server:1.11.0`, kein `latest`-Tag. Die Veröffentlichung des höheren Go-Modulstands alleine bestätigt kein verfügbares passendes Container-Image.
