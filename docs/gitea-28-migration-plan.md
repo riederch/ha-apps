@@ -56,6 +56,10 @@ Freigabe-/Isolation für fremden Quellcode.
 Quellen: [Offizielle Gitea 28.0.0 Release-Notes](https://blog.gitea.com/release-of-28.0.0/)
 und [Gitea 28.3.0](https://blog.gitea.com/release-of-28.3.0/).
 
+## Reproduzierbare Image-Prüfung
+
+Der Workflow `Gitea upstream image verification` liest den gepinnten Tag aus `gitea/config.yaml`, lädt beide vorgesehenen HA-Images (`linux/amd64`, `linux/arm64`), prüft die Architektur und protokolliert die Repository-Digests. Es werden keine Container gestartet und keine Images veröffentlicht. Ein erfolgreicher Workflow belegt nur Image-Verfügbarkeit und Architektur; Git-Version, Restore, DB-Migration und Live-Abnahme bleiben Pflichtprüfungen.
+
 ## Backup und Wiederherstellung (Gate 1)
 
 1. Wartungsfenster definieren; aktive Pushes, Webhooks, Mirrors und Actions-Jobs pausieren.
