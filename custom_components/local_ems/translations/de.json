@@ -3,8 +3,8 @@
   "config": {
     "step": {
       "user": {
-        "title": "Local EMS – Viertelstundenmonitor",
-        "description": "Wähle einen kumulierten Netzbezugszähler in Wh oder kWh. Keine YAML-Konfiguration nötig.",
+        "title": "Local EMS – Energie- und Leistungsmonitor",
+        "description": "Wähle einen kumulierten Netzbezugszähler in Wh oder kWh für die Viertelstundenprognose und Monatsspitze. Energiefluss und Gerätezuordnung sind optional unter Konfigurieren verfügbar. Diese Beta überwacht ausschließlich und schaltet keine Geräte. Keine YAML-Konfiguration nötig.",
         "data": {
           "source": "Netzbezugszähler",
           "limit_kw": "Viertelstunden-Leistungsgrenze (kW)",
@@ -51,7 +51,7 @@
       },
       "peak_settings": {
         "title": "Spitzenwert-Überwachung",
-        "description": "Einstellungen für den bestehenden 15-Minuten-Peak-Monitor.",
+        "description": "Leistungsgrenze und Vorwarnschwelle für Viertelstunden einstellen. Die Monatsspitze erfasst abgeschlossene Intervalle unabhängig von diesen Grenzwerten.",
         "data": {
           "limit_kw": "Leistungsgrenze (kW)",
           "warning_kw": "Vorwarnschwelle (kW)",
