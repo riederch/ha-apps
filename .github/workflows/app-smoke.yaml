@@ -66,7 +66,7 @@ jobs:
           sudo -n chown -R 0:0 "$cert_dir"
           docker run --rm --network none --entrypoint /bin/bash \
             --cap-drop ALL --cap-add CHOWN --cap-add SETUID --cap-add SETGID \
-            --security-opt no-new-privileges \
+            --cap-add DAC_OVERRIDE --security-opt no-new-privileges \
             -e CF_REQUIRE_CLI=1 -e CF_FIXTURE_CERT_DIR=/fixture-certs \
             -v "$cert_dir:/fixture-certs:ro" \
             -v "$PWD/cloudflared_auth:/fixture:ro" cf-origin-auth-test -ec '
