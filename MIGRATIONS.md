@@ -1,5 +1,12 @@
 # Migrationen
 
+## 2026-12-10 – Gitea Runner `5.4.1-rch1` → `5.4.1-rch2` (Node.js bridge)
+
+- Retain the 5.4.1 runtime and built-in checkout; add Alpine Node.js 24 for pinned checkout v5.1.0. No new HA permissions or persistent state changes.
+- Back up app options and registration; finish running jobs before restart. Verify both old built-in and new pinned checkout on the actual ARM64 runner, token handling, and registration continuity.
+- Migrate assigned workflows only after the bridge is accepted; verify both read-only and intentionally writing jobs. Runner 6.2.0 remains a separate candidate until migration is complete.
+- Rollback: reinstall 5.4.1-rch1 with matching data and previous compatible workflows. No automatic deployment.
+
 ## 2026-12-09 – Cloudflared Origin Auth `7.0.21-rch2` → `7.0.23-rch1`
 
 - Base app `7.0.23` includes cloudflared `2026.11.2`; upstream prepare script content matches v7.0.21. Preserve local fail-closed guards, credential redaction, app options, protected loopback routes and persistent tunnel files.
@@ -40,12 +47,12 @@ Source: https://hub.docker.com/r/gitea/gitea-mcp-server/tags
 
 
 
-## 2026-12-09 – Gitea Runner `5.4.1-rch1` → `6.2.0-rch1` (blocked pending workflow migration)
+## 2026-12-10 – Gitea Runner `5.4.1-rch2` → `6.2.0-rch1` (blocked pending workflow migration)
 
 - Candidate `docker.io/gitea/runner:6.2.0`. Runner 6 requires Gitea >= 1.26.2 and removes `builtin:checkout`.
 - Before merge or rollout: inventory every assigned workflow, migrate `builtin:checkout` to a reviewed, pinned checkout action, validate on the intended job environment and verify permissions. No external repository workflow is changed by this PR.
 - Keep `/data/.runner`, `/data/.ha-runner-instance`, labels, clean-env allowlist and unprivileged host mode. Finish jobs and back up before restart. Require both builds, CLI flags and environment regression test; then validate a trusted live checkout job and absence of HA tokens.
-- Rollback: `5.4.1-rch1` with original registration; ensure migrated workflows remain compatible or restore reviewed previous revisions.
+- Rollback: `5.4.1-rch2` with original registration; ensure migrated workflows remain compatible or restore reviewed previous revisions.
 
 Sources: https://docs.gitea.com/runner/ and https://hub.docker.com/r/gitea/runner/tags
 

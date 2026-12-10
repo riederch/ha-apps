@@ -93,6 +93,7 @@ liegen. Ein CI-Container-Build ersetzt diesen Laufzeittest nicht.
 
 - Home Assistant app: `6.2.0-rch1`
 - Gitea Runner: `6.2.0`
+- Node.js: `24.x` (Alpine package)
 - Python: `3.x` (Alpine package)
 - Upstream image: `docker.io/gitea/runner:6.2.0`
 - Architectures: `amd64`, `aarch64`
@@ -100,12 +101,12 @@ liegen. Ein CI-Container-Build ersetzt diesen Laufzeittest nicht.
 - Persistent state: `/data/.runner`
 
 
-## 2026-12-09 – Gitea Runner `5.4.1-rch1` → `6.2.0-rch1` (blocked pending workflow migration)
+## 2026-12-10 – Gitea Runner `5.4.1-rch2` → `6.2.0-rch1` (blocked pending workflow migration)
 
 - Candidate `docker.io/gitea/runner:6.2.0`. Runner 6 requires Gitea >= 1.26.2 and removes `builtin:checkout`.
 - Before merge or rollout: inventory every assigned workflow, migrate `builtin:checkout` to a reviewed, pinned checkout action, validate on the intended job environment and verify permissions. No external repository workflow is changed by this PR.
 - Keep `/data/.runner`, `/data/.ha-runner-instance`, labels, clean-env allowlist and unprivileged host mode. Finish jobs and back up before restart. Require both builds, CLI flags and environment regression test; then validate a trusted live checkout job and absence of HA tokens.
-- Rollback: `5.4.1-rch1` with original registration; ensure migrated workflows remain compatible or restore reviewed previous revisions.
+- Rollback: `5.4.1-rch2` with original registration; ensure migrated workflows remain compatible or restore reviewed previous revisions.
 
 Sources: https://docs.gitea.com/runner/ and https://hub.docker.com/r/gitea/runner/tags
 
@@ -134,9 +135,7 @@ Node.js 24 and the absence of inherited HA tokens. The local mirror is
 not a test of external GitHub reachability. This is AMD64 runtime coverage;
 both architectures still build and check Node.js.
 
-**Migration order:** prepare a Node-enabled 5.4.1 bridge while
-`builtin:checkout` remains available; prove the pinned action on the
-actual ARM64 installation; migrate assigned workflows (including
+**Migration order:** the Node-enabled 5.4.1 bridge `5.4.1-rch2` was merged via PR #55 (8ff7c88) with `builtin:checkout` retained. After backup and installation, prove the pinned action on the actual ARM64 installation; migrate assigned workflows (including
 write-capable workflows) with separate PRs and trusted tests. Only then
 upgrade to 6.2.0. No production workflow or app installation is changed
 by this PR. Keep the existing registration and clean-env allowlist.
@@ -145,3 +144,33 @@ Upstream references:
 https://blog.gitea.com/release-of-runner-6.0.0/
 https://github.com/actions/checkout/tree/fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
 https://pkgs.alpinelinux.org/packages?branch=v3.24&name=nodejs
+
+
+## Historical bridge release (PR #55)
+
+## 2026-12-10 – Node.js bridge before Runner 6
+
+`5.4.1-rch2` deliberately retains the existing runner binary and
+`builtin:checkout` while adding Node.js 24 from Alpine. The existing
+actual ARM64 runner lacked Node.js (rchkb Actions run 8995). No
+registration, labels, permissions, environment allowlist or data paths
+are changed. Both architecture builds assert the Node.js major version.
+
+The isolated CI checkout fixture uses the actual Gitea 1.27.2 binary,
+a disposable private repository and the public checkout revision
+`fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09` (v5.1.0) mirrored into the
+isolated Gitea instance. It tests new read-only checkout, authorized
+synthetic push, and the still-supported built-in checkout. This does
+not access live HA or the production repositories. Runtime test on
+AMD64; image build and Node.js check on AMD64 and ARM64.
+
+After review and backup: install the bridge, verify existing runner
+registration, and rerun the read-only checkout canary on ARM64. Migrate
+assigned workflows in separate PRs, using the job-scoped token and
+`persist-credentials: false` for read-only jobs. Review the existing
+write credentials and authorized pushes separately. Only after all
+assigned workflows are proven compatible, upgrade to Runner 6.
+Rollback to `5.4.1-rch1` with the original registration and compatible
+workflows; the old image does not include Node.js.
+
+At the time of merging PR #55, no production installation, registration or workflow changes had been performed.
