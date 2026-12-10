@@ -108,3 +108,40 @@ liegen. Ein CI-Container-Build ersetzt diesen Laufzeittest nicht.
 - Rollback: `5.4.1-rch1` with original registration; ensure migrated workflows remain compatible or restore reviewed previous revisions.
 
 Sources: https://docs.gitea.com/runner/ and https://hub.docker.com/r/gitea/runner/tags
+
+
+## Checkout compatibility and staged migration (2026-12-10)
+
+The actual ARM64 HA runner failed the isolated canary in rchkb run 8995:
+Git 2.54.0 and fetching the pinned public action succeeded, but Node.js
+was missing. The image now installs the Alpine Node.js 24 package
+(`nodejs~24`), checking the major version during both architecture builds.
+
+Use the reviewed, immutable checkout revision
+`https://github.com/actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09`
+(v5.1.0, Node.js 24), with explicit `github-server-url` pointing to the
+Gitea instance. Read-only jobs use the job-scoped token and
+`persist-credentials: false`; jobs that intentionally push need their
+existing authorized credential mechanism, reviewed separately. Do not
+substitute a broad write token for a read-only job.
+
+The CI compatibility fixture uses the actual HA Gitea 1.27.2 binary,
+a disposable SQLite database, synthetic private repository and a local
+mirror of the exact public checkout action revision. No live HA data,
+real credentials, Docker socket or published port are available to the job.
+It checks both checkout modes (read-only and intentional synthetic push),
+Node.js 24 and the absence of inherited HA tokens. The local mirror is
+not a test of external GitHub reachability. This is AMD64 runtime coverage;
+both architectures still build and check Node.js.
+
+**Migration order:** prepare a Node-enabled 5.4.1 bridge while
+`builtin:checkout` remains available; prove the pinned action on the
+actual ARM64 installation; migrate assigned workflows (including
+write-capable workflows) with separate PRs and trusted tests. Only then
+upgrade to 6.2.0. No production workflow or app installation is changed
+by this PR. Keep the existing registration and clean-env allowlist.
+
+Upstream references:
+https://blog.gitea.com/release-of-runner-6.0.0/
+https://github.com/actions/checkout/tree/fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+https://pkgs.alpinelinux.org/packages?branch=v3.24&name=nodejs
