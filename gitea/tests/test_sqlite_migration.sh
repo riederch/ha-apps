@@ -8,6 +8,12 @@ set -euo pipefail
 }
 source_version="$1"
 target_version="$2"
+arch="${3:-amd64}"
+case "$arch" in
+  amd64) platform=linux/amd64 ;;
+  aarch64) platform=linux/arm64 ;;
+  *) echo "Unsupported fixture architecture" >&2; exit 1 ;;
+esac
 [[ "$source_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 [[ "$target_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 [[ "$source_version" != "$target_version" ]]
@@ -36,9 +42,9 @@ trap cleanup EXIT
 
 pull_image() {
   local tag="$1"
-  local ref="ghcr.io/alexbelgium/gitea-amd64:$tag"
-  docker pull --platform linux/amd64 "$ref" >&2
-  test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$ref")" = linux/amd64
+  local ref="ghcr.io/alexbelgium/gitea-$arch:$tag"
+  docker pull --platform "$platform" "$ref" >&2
+  test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$ref")" = "$platform"
   docker image inspect --format '{{json .RepoDigests}}' "$ref" >&2
   docker image inspect --format '{{.Id}}' "$ref"
 }
@@ -98,7 +104,7 @@ cli='bin="$(command -v gitea || true)"; if [ -z "$bin" ]; then bin=/app/gitea/gi
 run_cli() {
   local image="$1" data="$2"
   shift 2
-  docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
+  docker run --platform "$platform" --rm --network none --cap-drop ALL --security-opt no-new-privileges \
     --user 1000:1000 -e HOME=/data/git -e USER=git -e LOGNAME=git \
     --mount "type=bind,src=$data,dst=/data" --entrypoint /bin/sh \
     "$image" -ec "$cli" gitea-ci "$@"
@@ -116,7 +122,7 @@ check_version() {
 }
 start_web() {
   local image="$1" data="$2" expected="$3"
-  docker run -d --name "$name" --init --network none --cap-drop ALL \
+  docker run --platform "$platform" -d --name "$name" --init --network none --cap-drop ALL \
     --security-opt no-new-privileges --user 1000:1000 \
     -e HOME=/data/git -e USER=git -e LOGNAME=git \
     --mount "type=bind,src=$data,dst=/data" --entrypoint /bin/sh \
@@ -178,9 +184,47 @@ snapshot() {
   printf '%s\n' "$sha"
 }
 
+
+git_transport_probe() {
+  local expected_head
+  expected_head="$(api /repos/migration-test/migration-fixture/branches/main | jq -er '.commit.id')"
+  # An intentionally write-scoped fixture PAT is created before migration.
+  # Confirm that it survives both migration and rollback and that a private
+  # repository cannot be read anonymously. All traffic stays on loopback.
+  docker exec "$name" sh -ec '
+    set -eu
+    export GIT_TERMINAL_PROMPT=0
+    work="$(mktemp -d)"
+    trap "rm -rf -- \"$work\"" EXIT
+    url="http://127.0.0.1:3000/migration-test/migration-fixture.git"
+    auth="$(printf "%s:%s" "$1" "$2" | base64 | tr -d "\n")"
+    git_auth() {
+      git -c credential.helper= -c "http.extraHeader=Authorization: Basic $auth" "$@"
+    }
+    if git -c credential.helper= ls-remote "$url" HEAD >/dev/null 2>&1; then
+      echo "Anonymous private repository access unexpectedly succeeded" >&2
+      exit 1
+    fi
+    git_auth clone --no-tags --single-branch --branch main "$url" "$work/repo"
+    test "$(git -C "$work/repo" rev-parse HEAD)" = "$3"
+    cd "$work/repo"
+    git switch -c ci-migration-probe
+    printf "%s\n" synthetic-transport-probe > transport-probe.txt
+    git add transport-probe.txt
+    git -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm "synthetic transport probe"
+    expected="$(git rev-parse HEAD)"
+    git_auth push origin HEAD:refs/heads/ci-migration-probe
+    test "$(git_auth ls-remote origin refs/heads/ci-migration-probe | cut -f1)" = "$expected"
+    git_auth push origin :refs/heads/ci-migration-probe
+    test -z "$(git_auth ls-remote origin refs/heads/ci-migration-probe)"
+    test -z "$(git config --local --get-regexp "^http\..*\.extraheader$" || true)"
+    echo "PASS: authenticated private Git clone and isolated push/delete; anonymous access refused"
+  ' _ "$username" "$fixture_token" "$expected_head"
+}
+
 check_version "$old_image" "$state" "$source_version"
 check_version "$new_image" "$state" "$target_version"
-git_version="$(docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
+git_version="$(docker run --platform "$platform" --rm --network none --cap-drop ALL --security-opt no-new-privileges \
   --user 1000:1000 --entrypoint git "$new_image" --version | awk '{print $3}')"
 [[ "$git_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]]
 test "$(printf '%s\n' 2.25.0 "$git_version" | sort -V | head -1)" = 2.25.0
@@ -197,6 +241,9 @@ api /user/repos -H 'Content-Type: application/json' --data \
 api /repos/migration-test/migration-fixture/issues -H 'Content-Type: application/json' \
   --data '{"title":"Migration fixture issue","body":"Synthetic test fixture"}' \
   | jq -e '.title == "Migration fixture issue"' >/dev/null
+fixture_token="$(api /users/migration-test/tokens -H 'Content-Type: application/json' --data \
+  '{"name":"migration-git-probe","scopes":["write:repository"]}' | jq -er .sha1)"
+git_transport_probe
 snapshot > "$root/before.jsonl"
 stop_web
 check_sqlite "$state"
@@ -205,6 +252,7 @@ sudo -n tar --numeric-owner -cpf "$archive" -C "$state" .
 echo "=== Migrate a copy of the old runtime's state ==="
 run_cli "$new_image" "$state" migrate
 start_web "$new_image" "$state" "$target_version"
+git_transport_probe
 snapshot > "$root/after.jsonl"
 cmp "$root/before.jsonl" "$root/after.jsonl"
 stop_web
@@ -214,16 +262,17 @@ echo "=== Restore the pre-migration archive in a separate directory ==="
 sudo -n tar --numeric-owner -xpf "$archive" -C "$restored"
 check_sqlite "$restored"
 start_web "$old_image" "$restored" "$source_version"
+git_transport_probe
 snapshot > "$root/rollback.jsonl"
 cmp "$root/before.jsonl" "$root/rollback.jsonl"
 stop_web
 check_sqlite "$restored"
 
 {
-  echo "### Synthetic SQLite runtime migration and rollback (AMD64)"
+  echo "### Synthetic SQLite runtime migration and rollback ($arch)"
   echo "- Source: $source_version; target: $target_version; target Git: $git_version."
   echo "- Actual HA image binaries; isolated container network, synthetic user, private repository and issue."
-  echo "- SQLite integrity, authenticated API records and Git object/branch integrity preserved after migration and after restoring the old snapshot."
-  echo "- No HA/S6 entrypoint, real HA data, external DB, live configuration, SSH, runner or production restore was tested."
+  echo "- SQLite integrity, authenticated API records and Git object/branch integrity preserved; old PAT authenticated private clone, isolated push/delete, and anonymous access rejection before migration, after migration and after restore."
+  echo "- ARM64 uses QEMU on the CI host; no HA/S6 entrypoint, real HA data, external DB, live configuration, SSH, runner or production restore was tested."
 } >> "$GITHUB_STEP_SUMMARY"
 echo "Synthetic migration and rollback passed."

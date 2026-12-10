@@ -2,7 +2,7 @@
 
 Stand: 2026-12-09 · Status: **Draft-Kandidat, kein freigegebenes Deployment**
 
-Der neue Runtime-Kandidat ist ausschließlich auf einem Draft-PR vorgesehen; `main` und produktive Installation bleiben bis zur Erfüllung aller unten genannten Pflichtprüfungen unverändert. 28.4.0 schließt weitere Sicherheitslücken; siehe https://blog.gitea.com/release-of-28.4.0/. Der Upstream-App-Manifeststand wurde auf 28.4.0 geprüft, ein Image-Pull oder Restore ist noch nicht nachgewiesen.
+Der neue Runtime-Kandidat ist ausschließlich auf einem Draft-PR vorgesehen; `main` und produktive Installation bleiben bis zur Erfüllung aller unten genannten Pflichtprüfungen unverändert. 28.4.0 schließt weitere Sicherheitslücken; siehe https://blog.gitea.com/release-of-28.4.0/. Der Upstream-App-Manifeststand wurde auf 28.4.0 geprüft, Image-Pull für beide Architekturen und ein synthetischer SQLite-Restore wurden nachgewiesen; der tatsächliche Restore der produktiven Daten bleibt offen.
 
 ## Anlass und Sicherheitspriorität
 
@@ -62,9 +62,9 @@ Der Workflow `Gitea upstream image verification` liest den gepinnten Tag aus `gi
 
 ## Synthetischer SQLite-Migrations- und Restore-Test (CI)
 
-Der zusätzliche AMD64-Job verwendet die gepinnten AlexBelgium-Images 1.27.2 und 28.4.0, verifiziert Gitea- und Git-Version, erzeugt einen künstlichen Benutzer, ein privates Repository und ein Issue in einer temporären SQLite-Datenbank. Er prüft Datenbankintegrität, API-Datensätze und Git-Objekte vor/nach der Migration und nach Rücksicherung eines konsistenten, getrennten Snapshots. Container laufen mit `--network none`, ohne Host-Port oder Supervisor-Zugriff. Das Testverfahren ist auf ephemere GitHub-Actions-Runner beschränkt.
+Die zusätzlichen AMD64- und emulierten ARM64-Jobs verwenden die gepinnten AlexBelgium-Images 1.27.2 und 28.4.0, verifiziert Gitea- und Git-Version, erzeugt einen künstlichen Benutzer, ein privates Repository und ein Issue in einer temporären SQLite-Datenbank. Er prüft Datenbankintegrität, API-Datensätze und Git-Objekte vor/nach der Migration und nach Rücksicherung eines konsistenten, getrennten Snapshots. Ein vor der Migration angelegter synthetischer PAT muss in jeder Phase ein privates Repository klonen und einen isolierten Testbranch anlegen und löschen können; anonymer Zugriff muss abgelehnt werden. Container laufen mit `--network none`, ohne Host-Port oder Supervisor-Zugriff. Das Testverfahren ist auf ephemere GitHub-Actions-Runner beschränkt.
 
-**Abgrenzung:** Es wird nur die Gitea-Runtime des tatsächlichen HA-Images getestet, nicht der HA/S6-Startwrapper, ARM64-Laufzeit, externe Datenbanken, echte `app.ini`, SSH, Runner, Webhooks oder produktive Daten. Auch bei grüner CI bleiben Gate 1–3 und die unabhängige Freigabe Pflicht. Falls zuerst 1.27.3 installiert wird, die CI-Ausgangsversion entsprechend ergänzen und erneut testen.
+**Abgrenzung:** Es wird nur die Gitea-Runtime des tatsächlichen HA-Images getestet, nicht der HA/S6-Startwrapper, physische ARM64-Installation, externe Datenbanken, echte `app.ini`, SSH, Runner, Webhooks oder produktive Daten. Auch bei grüner CI bleiben Gate 1–3 und die unabhängige Freigabe Pflicht. Falls zuerst 1.27.3 installiert wird, die CI-Ausgangsversion entsprechend ergänzen und erneut testen.
 
 ## Backup und Wiederherstellung (Gate 1)
 
@@ -85,7 +85,7 @@ Der zusätzliche AMD64-Job verwendet die gepinnten AlexBelgium-Images 1.27.2 und
 | Web UI | Externe URL, Login, Issues/PR, Benachrichtigungen einschließlich `/-/ws` |
 | Daten/Integrität | Repository-Anzahl, Datenbank-Migration, Anhänge, LFS, Packages und ggf. Spiegel |
 | API/MCP | Gitea-Token, `tools/list`, strukturierte Dateiantworten, `read_only`, kontrollierter Schreibtest |
-| Actions | Runner-Registrierung bleibt nutzbar, `ha-runner:host`, `builtin:checkout`, Joblogs/Artefakte, Freigabe untrusted PRs |
+| Actions | Runner-Registrierung bleibt nutzbar, `ha-runner:host`, gepinnter Checkout (bzw. vor dem Runner-6-Wechsel noch `builtin:checkout`), Joblogs/Artefakte, Freigabe untrusted PRs |
 | Netz | Egress-Migration/Mirror/Webhooks gegen zulässige und bewusst unzulässige Hosts |
 | Historie | Aufbewahrungseinstellung und Archiv-/Audit-Anforderungen verifiziert |
 
