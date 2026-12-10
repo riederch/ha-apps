@@ -1,7 +1,7 @@
 name: Gitea
 version: "28.4.0"
 slug: gitea
-description: Self-hosted Git hosting with web UI, SSH and persistent repositories for Home Assistant OS
+description: Self-hosted Git service with repositories, issues, pull requests, SSH and Actions.
 url: https://github.com/riederch/ha-apps/tree/main/gitea
 arch:
   - aarch64

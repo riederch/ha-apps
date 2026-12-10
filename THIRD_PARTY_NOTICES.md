@@ -21,31 +21,31 @@ The `gitea_mcp` app wraps the official Gitea MCP server:
 - Image source: `docker.gitea.com/gitea-mcp-server:1.13.0`
 - Upstream license: MIT
 
-The Home Assistant app does not maintain a source fork of Gitea MCP. It copies the official `gitea-mcp` binary into a small Alpine wrapper image and adds only Home Assistant configuration/startup handling. Existing app options and the `/mcp` endpoint are retained across the 1.6.0 to 1.8.0 migration.
+The Home Assistant app does not maintain a source fork of Gitea MCP. It copies the official `gitea-mcp` binary into a small Alpine wrapper image and adds Home Assistant configuration/startup handling and a local HTTP bridge for structured file responses, bounded sections and authorized binary uploads. Existing app options and the `/mcp` endpoint are retained.
 
 ## Gitea Runner
 
 The `gitea_runner` app wraps the official Gitea Runner:
 
 - Project: `gitea.com/gitea/runner`
-- Runtime version: `5.0.0`
-- Image source: `docker.io/gitea/runner:5.0.0`
+- Runtime version: `5.4.1`
+- Image source: `docker.io/gitea/runner:5.4.1`
 - Upstream license: MIT
 
-The Home Assistant app does not maintain a source fork of Gitea Runner. It uses the official runner image and adds only Home Assistant configuration, persistent registration handling, and a deliberately unprivileged host-mode execution profile.
+The Home Assistant app does not maintain a source fork of Gitea Runner. It uses the official runner image and adds only Home Assistant configuration, persistent registration handling, a cleaned job environment, Node.js 24 and a deliberately unprivileged host-mode execution profile.
 
 ## Vaultwarden Home Assistant App
 
 The `vaultwarden` app is derived from Home Assistant Community Apps:
 
 - Project: `hassio-addons/app-vaultwarden`
-- Current Vaultwarden runtime: `vaultwarden/server:1.37.4`
+- Current Vaultwarden runtime: `vaultwarden/server:1.37.5`
 - Home Assistant Debian base: `ghcr.io/hassio-addons/debian-base:9.5.0`
 - Locally published image: `ghcr.io/riederch/ha-apps-vaultwarden`
 - Upstream Home Assistant app integration license: MIT
 - Copyright: 2019-2026 Franck Nijhof
 
-The local copy is independently maintained in `riederch/ha-apps`. It retains the upstream Home Assistant integration structure while updating the Vaultwarden runtime and publishing its own multi-architecture image. Before the first local SQLite start on Vaultwarden 1.37.4 the wrapper creates a one-time pre-migration database backup.
+The local copy is independently maintained in `riederch/ha-apps`. It retains the upstream Home Assistant integration structure while updating the Vaultwarden runtime and publishing its own multi-architecture image. Before the first local SQLite start on Vaultwarden 1.37.5 the wrapper creates and verifies a one-time pre-migration database backup; earlier snapshots are retained.
 
 ### MIT License notice
 
@@ -134,3 +134,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Brand images
+
+The app marks identify the respective upstream projects. Gitea, Cloudflare and Vaultwarden marks remain the property of their respective owners; the local card layout, descriptive lettering and function badges distinguish the wrappers without implying upstream endorsement. See [docs/branding.md](docs/branding.md) for precise source blobs, local assets and dimensions. Local EMS uses its own energy-monitor mark and does not use the official Home Assistant logo.
