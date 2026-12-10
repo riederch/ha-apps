@@ -2,10 +2,14 @@ FROM docker.io/gitea/runner:5.4.1
 
 USER root
 
-ARG BUILD_VERSION=5.4.1-rch1
+ARG BUILD_VERSION=5.4.1-rch2
 ARG BUILD_ARCH=amd64
 
-RUN apk add --no-cache bash ca-certificates git jq python3 tini
+# checkout v5.1.0 uses Node.js 24. Install the supported Alpine package
+# and fail the image build if the distribution's major version drifts.
+RUN apk add --no-cache bash ca-certificates git jq python3 tini 'nodejs~24' \
+    && node --version \
+    && node -e 'if (process.versions.node.split(".")[0] !== "24") process.exit(1)'
 
 # Detect upstream CLI flag drift during the multi-arch image build, before
 # upgrading a runner that already owns persistent registration data.

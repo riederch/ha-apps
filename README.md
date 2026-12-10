@@ -43,7 +43,7 @@ Bestehende Installationen werden bei Versionswechseln nach Möglichkeit ohne man
 
 - Gitea: `1.27.2`
 - Gitea MCP: `1.13.0`
-- Gitea Runner: `5.4.1` (App `5.4.1-rch1`, bereinigte Job-Prozessumgebung)
+- Gitea Runner: `5.4.1` (App `5.4.1-rch2`, bereinigte Job-Prozessumgebung und Node.js 24 als Migrationsbrücke)
 - Vaultwarden: `1.37.5`
 - Cloudflared: `2026.11.2`
 

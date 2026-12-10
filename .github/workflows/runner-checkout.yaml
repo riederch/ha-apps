@@ -1,0 +1,29 @@
+name: Gitea Runner checkout compatibility
+
+on:
+  pull_request:
+    paths:
+      - "gitea_runner/**"
+      - ".github/workflows/runner-checkout.yaml"
+  push:
+    branches: [main]
+    paths:
+      - "gitea_runner/**"
+      - ".github/workflows/runner-checkout.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  runtime:
+    name: Gitea Runner real checkout and push (amd64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run isolated Gitea and HA Runner checkout fixture
+        shell: bash
+        run: bash gitea_runner/tests/test_checkout_runtime.sh

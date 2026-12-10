@@ -91,10 +91,39 @@ liegen. Ein CI-Container-Build ersetzt diesen Laufzeittest nicht.
 
 ## Runtime
 
-- Home Assistant app: `5.4.1-rch1`
+- Home Assistant app: `5.4.1-rch2`
+- Node.js: `24.x` (Alpine package; required for checkout v5.1.0)
 - Gitea Runner: `5.4.1`
 - Python: `3.x` (Alpine package)
 - Upstream image: `docker.io/gitea/runner:5.4.1`
 - Architectures: `amd64`, `aarch64`
 - Default label: `ha-runner:host`
 - Persistent state: `/data/.runner`
+
+
+## 2026-12-10 – Node.js bridge before Runner 6
+
+`5.4.1-rch2` deliberately retains the existing runner binary and
+`builtin:checkout` while adding Node.js 24 from Alpine. The existing
+actual ARM64 runner lacked Node.js (rchkb Actions run 8995). No
+registration, labels, permissions, environment allowlist or data paths
+are changed. Both architecture builds assert the Node.js major version.
+
+The isolated CI checkout fixture uses the actual Gitea 1.27.2 binary,
+a disposable private repository and the public checkout revision
+`fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09` (v5.1.0) mirrored into the
+isolated Gitea instance. It tests new read-only checkout, authorized
+synthetic push, and the still-supported built-in checkout. This does
+not access live HA or the production repositories. Runtime test on
+AMD64; image build and Node.js check on AMD64 and ARM64.
+
+After review and backup: install the bridge, verify existing runner
+registration, and rerun the read-only checkout canary on ARM64. Migrate
+assigned workflows in separate PRs, using the job-scoped token and
+`persist-credentials: false` for read-only jobs. Review the existing
+write credentials and authorized pushes separately. Only after all
+assigned workflows are proven compatible, upgrade to Runner 6.
+Rollback to `5.4.1-rch1` with the original registration and compatible
+workflows; the old image does not include Node.js.
+
+No production installation, registration or workflow changes in this PR.
