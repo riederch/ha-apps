@@ -184,3 +184,8 @@ checks inspect only generated listen directives, not arbitrary origin URLs.
 inventory, tunnel reconnect, HA/default/catch-all and protected routes,
 WebSocket/streamable HTTP. Backup before changing options. No automatic
 deployment. See MIGRATIONS.md for rollback.
+
+
+### Isolated runtime coverage
+
+CI checks the generated origin policy using the pinned Cloudflared binary inside the actual Alpine app image, and exercises the HTTPS authentication proxy, incremental response streaming and WebSocket upgrade/data/reconnection with disposable certificates. It never uses an external tunnel, production credentials or origins. Actual Cloudflare edge reconnect and end-to-end TLS trust still require the operator's real-instance acceptance.

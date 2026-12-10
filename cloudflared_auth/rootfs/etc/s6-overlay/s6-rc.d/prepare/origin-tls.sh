@@ -23,7 +23,7 @@ validateOriginTlsPolicy() {
             bashio::exit.nok "Origin CA must be a PEM filename in the app config directory"
         local root="${AUTH_CA_ROOT:-/config}"
         local resolved
-        resolved="$(realpath -e -- "$root/$ca" 2>/dev/null)" ||
+        resolved="$(realpath "$root/$ca" 2>/dev/null)" ||
             bashio::exit.nok "Configured origin CA file does not exist"
         [[ "$resolved" == "$root/$ca" && -f "$resolved" && -r "$resolved" ]] ||
             bashio::exit.nok "Origin CA must be a readable regular file in the app config directory"
