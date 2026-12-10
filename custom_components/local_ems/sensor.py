@@ -31,6 +31,7 @@ from .const import (
     SENSOR_DESCRIPTIONS,
 )
 from .coordinator import LocalEMSCoordinator
+from .monthly_sensor import LocalEMSMonthlyPeak
 
 
 async def async_setup_entry(
@@ -40,6 +41,7 @@ async def async_setup_entry(
     async_add_entities(
         [
             LocalEMSEnergyFlowSource(coordinator, entry),
+            LocalEMSMonthlyPeak(coordinator, entry),
             *(LocalEMSGridSafetySensor(coordinator, entry, key, name, unit)
               for key, name, unit in (
                   ("grid_state", "Grid safety state", None),

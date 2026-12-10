@@ -6,8 +6,9 @@ at startup and from HA state events during operation.
 # SPDX-License-Identifier: GPL-3.0-or-later
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
+from math import isfinite
 from zoneinfo import ZoneInfo
 
 QUARTER = timedelta(minutes=15)
@@ -155,3 +156,217 @@ def calculate_peak(
         minutes_to_limit=round(minutes_to_limit, 2) if minutes_to_limit is not None else None,
         trend_kw=round(trend_kw, 4),
     )
+
+
+def month_start_utc(now: datetime, timezone_name: str) -> datetime:
+    """Start of the local calendar month; use UTC for interval arithmetic."""
+    return now.astimezone(ZoneInfo(timezone_name)).replace(
+        day=1, hour=0, minute=0, second=0, microsecond=0, fold=0
+    ).astimezone(UTC)
+
+
+def completed_quarter_peak(
+    samples: list[Sample], start: datetime
+) -> tuple[float | None, str]:
+    """Final import demand, using two measured or bracketed quarter boundaries.
+
+    Only the relevant observations are considered. No trend extrapolation,
+    partial-interval average or assumed zero is permitted.
+    """
+    end = start + QUARTER
+    readings = sorted(samples, key=lambda s: s.timestamp)
+    first = next((i for i in range(len(readings) - 1, -1, -1)
+                  if readings[i].timestamp <= start), None)
+    last = next((i for i, s in enumerate(readings) if s.timestamp >= end), None)
+    if first is None or last is None:
+        return None, "missing_boundary"
+    window = readings[first:last + 1]
+    if any(not isfinite(s.energy_kwh) or s.energy_kwh < 0 for s in window):
+        return None, "source_unavailable"
+    if any(b.energy_kwh < a.energy_kwh - 1e-6
+           for a, b in zip(window, window[1:])):
+        return None, "counter_reset"
+    left, left_quality = _baseline(window, start)
+    right, right_quality = _baseline(window, end)
+    if left is None:
+        return None, left_quality
+    if right is None:
+        return None, right_quality
+    if right < left - 1e-6:
+        return None, "counter_reset"
+    quality = ("exact" if left_quality == right_quality == "exact"
+               else "estimated_boundary")
+    return round(max(0.0, right - left) * 4.0, 4), quality
+
+
+@dataclass
+class MonthPeak:
+    finished: int = 0
+    valid: int = 0
+    peak_kw: float | None = None
+    peak_quarter_start: str | None = None
+    peak_quality: str | None = None
+
+    def add(self, start: datetime, kw: float | None, quality: str) -> None:
+        self.finished += 1
+        if kw is None:
+            return
+        self.valid += 1
+        if (self.peak_kw is None or kw > self.peak_kw
+                or (kw == self.peak_kw and quality == "exact"
+                    and self.peak_quality != "exact")):
+            self.peak_kw = kw
+            self.peak_quarter_start = start.isoformat()
+            self.peak_quality = quality
+
+    def summary(self, expected: int) -> dict:
+        missing = max(0, self.finished - self.valid)
+        pending = max(0, expected - self.finished)
+        coverage = ("partial" if missing else
+                    "pending" if pending or not expected else "complete")
+        return {
+            "peak_kw": self.peak_kw,
+            "peak_quarter_start": self.peak_quarter_start,
+            "peak_quality": self.peak_quality,
+            "valid_quarters": self.valid,
+            "missing_quarters": missing,
+            "pending_quarters": pending,
+            "expected_completed_quarters": expected,
+            "coverage": coverage,
+        }
+
+
+class MonthlyPeakTracker:
+    """Bounded live quarter buffer and restorable aggregate, not a raw-data log."""
+
+    def __init__(
+        self, now: datetime, timezone_name: str, source: str,
+        checkpoint: dict | None = None,
+    ) -> None:
+        self.timezone_name = timezone_name
+        self.source = source
+        self.cursor = month_start_utc(now, timezone_name)
+        self.months: dict[str, MonthPeak] = {}
+        self.samples: list[Sample] = []
+        if checkpoint:
+            self._restore(now, checkpoint)
+
+    def _key(self, when: datetime) -> str:
+        return when.astimezone(ZoneInfo(self.timezone_name)).strftime("%Y-%m")
+
+    def _restore(self, now: datetime, checkpoint: dict) -> None:
+        """Restore HA's native sensor checkpoint only for the same meter/zone."""
+        try:
+            if (checkpoint["version"] != 1
+                    or checkpoint["source"] != self.source
+                    or checkpoint["timezone"] != self.timezone_name):
+                return
+            restored_cursor = datetime.fromisoformat(checkpoint["cursor"])
+            if restored_cursor.tzinfo is None:
+                return
+            cursor = restored_cursor.astimezone(UTC)
+            earliest = month_start_utc(self.cursor - timedelta(seconds=1),
+                                       self.timezone_name)
+            if (not earliest <= cursor <= quarter_start_utc(now, self.timezone_name)
+                    or cursor != quarter_start_utc(cursor, self.timezone_name)):
+                return
+            restored = {}
+            for key, raw in checkpoint["months"].items():
+                if key not in (self._key(earliest), self._key(now)):
+                    continue
+                month = MonthPeak(**raw)
+                if (type(month.finished) is not int or type(month.valid) is not int
+                        or not 0 <= month.valid <= month.finished <= 3100):
+                    return
+                if month.peak_kw is None:
+                    if month.valid or month.peak_quarter_start or month.peak_quality:
+                        return
+                else:
+                    if (not month.valid or not isfinite(month.peak_kw)
+                            or month.peak_kw < 0
+                            or month.peak_quality not in ("exact", "estimated_boundary")):
+                        return
+                    peak_start = datetime.fromisoformat(month.peak_quarter_start)
+                    if (peak_start.tzinfo is None or self._key(peak_start) != key
+                            or peak_start >= cursor):
+                        return
+                restored[key] = month
+            # A checkpoint may only skip intervals for which its aggregate
+            # actually accounts. Reject a truncated or inconsistent checkpoint.
+            current_start = self.cursor
+            for key, start in ((self._key(earliest), earliest),
+                               (self._key(now), current_start)):
+                end = current_start if start == earliest else quarter_start_utc(now, self.timezone_name)
+                processed = max(0, (min(cursor, end) - start) // QUARTER)
+                month = restored.get(key)
+                if month is not None and month.finished != processed:
+                    return
+                if month is None and processed and (start == current_start or cursor < current_start):
+                    return
+            self.cursor = cursor
+            self.months = restored
+        except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
+            # Corrupt, incompatible or missing restore data must not fabricate a peak.
+            return
+
+    def _finish(self) -> None:
+        start = self.cursor
+        end = start + QUARTER
+        kw, quality = completed_quarter_peak(self.samples, start)
+        self.months.setdefault(self._key(start), MonthPeak()).add(start, kw, quality)
+        self.cursor = end
+        # The next quarter needs only the nearest observation at/before its
+        # boundary and the observations after it.
+        before = [s for s in self.samples if s.timestamp <= end]
+        self.samples = before[-1:] + [s for s in self.samples if s.timestamp > end]
+
+    def feed(self, sample: Sample) -> None:
+        """Consume ordered observations, including explicit invalid samples."""
+        if sample.timestamp < self.cursor - MAX_BOUNDARY_GAP:
+            return
+        if self.samples and sample.timestamp < self.samples[-1].timestamp:
+            return
+        if self.samples and sample.timestamp == self.samples[-1].timestamp:
+            self.samples[-1] = sample
+        else:
+            self.samples.append(sample)
+        while self.cursor + QUARTER <= sample.timestamp:
+            self._finish()
+
+    def advance(self, now: datetime) -> None:
+        """Allow boundary interpolation, then finalize a missing quarter as unknown."""
+        while self.cursor + QUARTER + MAX_BOUNDARY_GAP <= now:
+            self._finish()
+
+    def snapshot(self, now: datetime) -> dict:
+        month_start = month_start_utc(now, self.timezone_name)
+        key = self._key(now)
+        previous_start = month_start_utc(month_start - timedelta(seconds=1),
+                                         self.timezone_name)
+        previous_key = self._key(previous_start)
+        self.months = {k: v for k, v in self.months.items()
+                       if k in (key, previous_key)}
+        expected = (quarter_start_utc(now, self.timezone_name) - month_start) // QUARTER
+        summary = self.months.get(key, MonthPeak()).summary(expected)
+        previous = self.months.get(previous_key)
+        if previous is not None:
+            previous_summary = previous.summary((month_start - previous_start) // QUARTER)
+        else:
+            previous_summary = None
+        return {
+            **summary,
+            "month": key,
+            "source_entity": self.source,
+            "timezone": self.timezone_name,
+            "previous_month": (
+                {"month": previous_key, **previous_summary}
+                if previous_summary is not None else None
+            ),
+            "checkpoint": {
+                "version": 1,
+                "source": self.source,
+                "timezone": self.timezone_name,
+                "cursor": self.cursor.isoformat(),
+                "months": {k: asdict(v) for k, v in self.months.items()},
+            },
+        }
