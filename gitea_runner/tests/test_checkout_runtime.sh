@@ -35,7 +35,7 @@ safe_git() {
     GIT_TERMINAL_PROMPT=0 git "$@"
 }
 safe_git -C "$root/public-action" init -q
-safe_git -C "$root/public-action" fetch --no-tags --depth=1 \
+safe_git -C "$root/public-action" fetch --no-tags \
   https://github.com/actions/checkout.git "$action_sha"
 safe_git -C "$root/public-action" checkout -q --detach FETCH_HEAD
 test "$(safe_git -C "$root/public-action" rev-parse HEAD)" = "$action_sha"
@@ -144,7 +144,9 @@ docker run -d --name "$runner" --network "$network" --cap-drop ALL \
 mkdir -p "$root/state/git/consumer/.gitea/workflows"
 cat >"$root/state/git/consumer/.gitea/workflows/checkout.yml" <<'YAML'
 name: Checkout runtime compatibility
-on: [push]
+on:
+  push:
+    branches: [main]
 jobs:
   read:
     runs-on: ha-runner
@@ -157,8 +159,8 @@ jobs:
         run: |
           set -eu
           node -e 'if (process.versions.node.split(".")[0] !== "24") process.exit(1)'
-          test -z "$SUPERVISOR_TOKEN"
-          test -z "$HASSIO_TOKEN"
+          test -z "${SUPERVISOR_TOKEN:-}"
+          test -z "${HASSIO_TOKEN:-}"
       - name: Pinned checkout, read-only
         uses: http://fixture-gitea:3000/fixture/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -172,7 +174,68 @@ jobs:
           set -eu
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(cat fixture.txt)" = synthetic-only
-          ! git config --local --name-only --get-regexp '^http\..*\.extraheader$'
+          if git config --local --name-only --get-regexp '^http\..*\.extraheader
+          echo 'PASS: read-only checkout'
+  write:
+    runs-on: ha-runner
+    permissions:
+      code: write
+    timeout-minutes: 3
+    steps:
+      - name: Pinned checkout, explicitly authorized write
+        uses: http://fixture-gitea:3000/fixture/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          github-server-url: http://fixture-gitea:3000
+          token: ${{ secrets.FIXTURE_PUSH }}
+          fetch-depth: 1
+          persist-credentials: true
+      - name: Push only a synthetic branch
+        shell: sh
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(cat fixture.txt)" = synthetic-only
+          # Push a tag, not a workflow-triggering branch.
+          git push origin HEAD:refs/tags/checkout-fixture
+          echo 'PASS: authorized synthetic push'
+YAML
+printf '%s\n' synthetic-only >"$root/state/git/consumer/fixture.txt"
+sudo -n chown -R 1000:1000 "$root/state/git/consumer"
+docker exec "$server" sh -ec '
+  cd /data/git/consumer
+  git init -q -b main
+  git -c user.name=Fixture -c user.email=fixture@example.invalid add .
+  git -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm fixture
+  git push "http://fixture:$1@fixture-gitea:3000/fixture/consumer.git" HEAD:refs/heads/main
+' _ "$password" >/dev/null
+
+# Gitea 1.27 exposes workflow runs and jobs through its Actions API.
+run_id=""
+for i in $(seq 1 120); do
+  response="$(api /repos/fixture/consumer/actions/runs)"
+  run_id="$(jq -r '.workflow_runs[0].id // empty' <<<"$response")"
+  if [[ -n "$run_id" ]]; then
+    detail="$(api "/repos/fixture/consumer/actions/runs/$run_id")"
+    status="$(jq -r '.status' <<<"$detail")"
+    if [[ "$status" == completed ]]; then
+      jq '{id,status,conclusion}' <<<"$detail"
+      jobs="$(api "/repos/fixture/consumer/actions/runs/$run_id/jobs")"
+      jq '.jobs[] | {name,status,conclusion}' <<<"$jobs"
+      jq -e '.conclusion == "success"' <<<"$detail" >/dev/null
+      jq -e '(.jobs | length == 2) and all(.jobs[]; .conclusion == "success")' <<<"$jobs" >/dev/null
+      api /repos/fixture/consumer/tags/checkout-fixture | jq -e '.name == "checkout-fixture"' >/dev/null
+      echo 'PASS: actual Gitea host-mode read-only checkout and authorized synthetic push'
+      exit 0
+    fi
+  fi
+  sleep 2
+done
+echo "Synthetic checkout workflow did not complete (run $run_id)" >&2
+exit 1
+ >/dev/null; then
+            echo 'Unexpected persisted HTTP authentication' >&2
+            exit 1
+          fi
           echo 'PASS: read-only checkout'
   write:
     runs-on: ha-runner
