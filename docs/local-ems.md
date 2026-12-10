@@ -95,8 +95,7 @@ bleibt von der Integrationsverwendung getrennt.
   rekonstruierbar, wenn die ursprünglichen Zeitreihendaten verfügbar sind.
 - Selbstverbrauch und Einspeisung werden im Peak Monitor **nicht verrechnet**:
   nur der Zähler für echten Netzbezug zählt.
-- Monats-Spitzenhistorie wird später als eigener, HA-Statistiken-kompatibler
-  Messwert umgesetzt.
+- Monatsspitze ab 0.5.0b8: siehe eigene Beschreibung am Ende dieses Dokuments.
 
 ## Stille Messwerte / Aktualisierungen ohne Zähleränderung
 
@@ -200,3 +199,49 @@ hält ursprüngliche Ziele, verworfene Alternativen, technische Randbedingungen,
 Quellenabdeckung und offene Abnahmen fest. Es ist eine historische Referenz und
 ersetzt keine aktuelle Funktionsprüfung. Der Löschbereitschaftstest nach A1
 ist dort ausdrücklich als noch nicht bestanden dokumentiert.
+
+
+## Monatsspitze (ab 0.5.0b8)
+
+Die native Leistungsentität **Monthly peak demand** (üblicherweise
+`sensor.local_ems_monthly_peak_demand`) zeigt das Maximum der
+abgeschlossenen lokalen 15-Minuten-Intervalle des aktuellen Kalendermonats.
+Sie verwendet denselben konfigurierten kumulativen Netzbezugszähler wie der
+Peak Monitor: `P = (Zählerstand Ende - Zählerstand Beginn) × 4` in kW.
+Momentanleistung, Ist-Durchschnitt einer Teilviertelstunde, committed-Wert
+und Prognose erhöhen die Monatsspitze nicht.
+
+- Zwei tatsächlich gemessene oder innerhalb von maximal drei Minuten
+  interpolierbare Viertelstundengrenzen sind erforderlich. Keine
+  Extrapolation; Zählerresets, explizit ungültige Samples und fehlende
+  Grenzen ergeben keinen gültigen Viertelstundenwert.
+- Die Entität hält den höchsten bestätigten Wert (auch bei vorübergehend
+  ausgefallener Quelle), Zeitpunkt der Spitzenviertelstunde und
+  Grenzqualität. Sie setzt am lokalen Monatsbeginn auf unbekannt zurück,
+  bis eine gültige neue Viertelstunde vorliegt. Die letzte Viertelstunde
+  des Vormonats bleibt dem Vormonat zugeordnet (Attribut previous_month).
+- Attribute valid_quarters, missing_quarters, pending_quarters,
+  expected_completed_quarters und coverage zeigen die Datenabdeckung.
+  coverage=complete bedeutet, dass alle bisher beendeten Viertelstunden
+  rekonstruiert wurden; es ist **keine** abrechnungsrechtliche Freigabe.
+- HA Recorder liefert beim Start verfügbare Rohdaten in Sechs-Stunden-
+  Blöcken. Keine künstliche Startprobe aus einem älteren Zählerstand.
+  Recorder-Aufbewahrung, nicht aufgezeichnete Heartbeats und Ausfälle
+  können zu fehlenden Viertelstunden führen. Eine Teilrekonstruktion
+  ist als solche erkennbar, auch wenn ein Maximalwert vorhanden ist.
+- Die HA-native RestoreSensor-Zustandswiederherstellung erhält nur den
+  abgeleiteten Monatsaggregat-Checkpoint (Maximalwert, Zeitpunkt,
+  Zähler und Fortsetzungsgrenze). Keine zweite Rohhistorie oder eigene
+  Verbrauchsdatenbank. Ein anderer Netzbezugszähler oder eine geänderte
+  HA-Zeitzone nach Reload verwirft den inkompatiblen Checkpoint.
+  Die Entität nutzt die HA-Leistungsgeräteklasse und measurement-Statistik.
+- Live-Samples einschließlich unveränderter Heartbeats werden wie
+  bisher über HA-Ereignisse beobachtet. Nur ein kurzer Viertelstunden-
+  Puffer bleibt im Speicher. Bei Initialrekonstruktion können
+  zwischenzeitliche Live-Samples kurz gepuffert werden.
+
+Die vorhandenen Forecast-/Gauge-Entitäten, deren IDs und Grenzwerte
+bleiben unverändert. Kein Eingriff in Geräte oder Netzregelung.
+Offizielle Viertelstundenwerte von Kärnten Netz sind weiterhin der
+Referenzmaßstab; vor abrechnungsrelevanter Nutzung ist ein realer
+HA-Laufzeit-/Datenvergleich erforderlich.
