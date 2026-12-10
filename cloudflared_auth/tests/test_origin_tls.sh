@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# Real HTTPS origin and exact production proxy; all keys/certs are disposable.
+set -euo pipefail
+for cmd in nginx python3 curl openssl jq; do command -v "$cmd" >/dev/null; done
+SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/rootfs/etc/s6-overlay/s6-rc.d/prepare/run.sh"
+TEST_DIR="$(mktemp -d)"
+origin_pid=""
+cleanup() {
+    if [[ -f "$TEST_DIR/nginx.pid" ]]; then
+        nginx -s quit -c "$AUTH_PROXY_CONFIG" >/dev/null 2>&1 || true
+    fi
+    [[ -z "$origin_pid" ]] || kill "$origin_pid" 2>/dev/null || true
+    rm -rf "$TEST_DIR"
+}
+trap cleanup EXIT
+cat >"$TEST_DIR/upstream.sh" <<'UPSTREAM'
+validateConfigAndSetVars() { :; }
+createConfig() { :; }
+main() { :; }
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+    main "$@"
+fi
+UPSTREAM
+UPSTREAM_PREPARE="$TEST_DIR/upstream.sh"
+source "$SCRIPT"
+AUTH_CA_ROOT="$TEST_DIR"
+AUTH_PROXY_CONFIG="$TEST_DIR/nginx.conf"
+bashio::var.is_empty() { [[ -z "${1:-}" ]]; }
+bashio::exit.nok() { echo "$*" >&2; exit 79; }
+bashio::log.warning() { :; }
+must_reject() {
+    if ( "$@" >/dev/null 2>&1 ); then echo "Unsafe TLS policy accepted" >&2; exit 1; fi
+}
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=Fixture CA' \
+    -keyout "$TEST_DIR/ca.key" -out "$TEST_DIR/ca.pem" >/dev/null 2>&1
+openssl req -new -newkey rsa:2048 -nodes -subj '/CN=origin.example.test' \
+    -keyout "$TEST_DIR/origin.key" -out "$TEST_DIR/origin.csr" >/dev/null 2>&1
+printf 'subjectAltName=DNS:origin.example.test\nextendedKeyUsage=serverAuth\n' >"$TEST_DIR/extensions"
+openssl x509 -req -in "$TEST_DIR/origin.csr" -CA "$TEST_DIR/ca.pem" \
+    -CAkey "$TEST_DIR/ca.key" -CAcreateserial -days 1 -extfile "$TEST_DIR/extensions" \
+    -out "$TEST_DIR/origin.pem" >/dev/null 2>&1
+validateOriginTlsPolicy https://127.0.0.1 false origin.example.test ca.pem
+test "$TLS_CA_PATH" = "$TEST_DIR/ca.pem"
+must_reject validateOriginTlsPolicy https://127.0.0.1 false 'bad;name' ca.pem
+must_reject validateOriginTlsPolicy https://127.0.0.1 false origin.example.test ../ca.pem
+must_reject validateOriginTlsPolicy https://127.0.0.1 false origin.example.test missing.pem
+must_reject validateOriginTlsPolicy https://127.0.0.1 true origin.example.test ca.pem
+must_reject validateOriginTlsPolicy http://127.0.0.1 true '' ''
+ln -s "$TEST_DIR/ca.pem" "$TEST_DIR/link.pem"
+must_reject validateOriginTlsPolicy https://127.0.0.1 false origin.example.test link.pem
+
+AUTH_TLS_ROUTES='[]'
+appendDirectTlsRoute ha.example.test https://homeassistant:8123 false origin.example.test ca.pem
+appendDirectTlsRoute direct.example.test https://direct:443 false '' ''
+appendDirectTlsRoute '' https://fallback:443 true '' ''
+cat >"$TEST_DIR/ingress.json" <<'JSON'
+{"ingress":[
+  {"hostname":"ha.example.test","service":"https://homeassistant:8123","originRequest":{"noTLSVerify":true}},
+  {"hostname":"direct.example.test","service":"https://direct:443","originRequest":{"noTLSVerify":true,"disableChunkedEncoding":true}},
+  {"hostname":"protected.example.test","service":"http://127.0.0.1:19080","originRequest":{"noTLSVerify":true}},
+  {"service":"https://fallback:443","originRequest":{"noTLSVerify":true}}
+]}
+JSON
+applyOriginTlsPolicies "$TEST_DIR/ingress.json"
+jq -e --arg ca "$TEST_DIR/ca.pem" '
+  .ingress[0].originRequest == {noTLSVerify:false,originServerName:"origin.example.test",caPool:$ca}
+  and .ingress[1].originRequest == {noTLSVerify:false,disableChunkedEncoding:true}
+  and .ingress[2].originRequest.noTLSVerify == false
+  and .ingress[3].originRequest.noTLSVerify == true
+' "$TEST_DIR/ingress.json" >/dev/null
+test "$(stat -c %a "$TEST_DIR/ingress.json")" = 600
+jq '.ingress[0].service = "https://wrong:8123"' "$TEST_DIR/ingress.json" >"$TEST_DIR/bad.json"
+must_reject applyOriginTlsPolicies "$TEST_DIR/bad.json"
+
+python3 -u - "$TEST_DIR" <<'PY' &
+import http.server, ssl, sys
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(("received-authorization:" + self.headers.get("Authorization", "")).encode())
+    def log_message(self, *args):
+        pass
+server = http.server.HTTPServer(("127.0.0.1", 29982), Handler)
+context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+context.load_cert_chain(sys.argv[1] + "/origin.pem", sys.argv[1] + "/origin.key")
+server.socket = context.wrap_socket(server.socket, server_side=True)
+server.serve_forever()
+PY
+origin_pid="$!"
+writeAuthProxyHeader
+test "$(stat -c %a "$AUTH_PROXY_CONFIG")" = 600
+origin="https://127.0.0.1:29982"
+appendAuthProxyServer 29983 "$origin" bearer 'Bearer Correct.Case+Token' false origin.example.test "$TEST_DIR/ca.pem"
+appendAuthProxyServer 29984 "$origin" bearer 'Bearer Correct.Case+Token' false wrong.example.test "$TEST_DIR/ca.pem"
+appendAuthProxyServer 29985 "$origin" bearer 'Bearer Correct.Case+Token' false origin.example.test ''
+appendAuthProxyServer 29986 "$origin" bearer 'Bearer Correct.Case+Token' true origin.example.test ''
+printf '%s\n' '}' >>"$AUTH_PROXY_CONFIG"
+sed -i "s|pid /tmp/nginx-origin-auth.pid;|pid $TEST_DIR/nginx.pid;|" "$AUTH_PROXY_CONFIG"
+nginx -t -c "$AUTH_PROXY_CONFIG"
+nginx -c "$AUTH_PROXY_CONFIG"
+ready=0
+for i in {1..30}; do
+    if curl --silent --fail --cacert "$TEST_DIR/ca.pem" \
+        --resolve origin.example.test:29982:127.0.0.1 \
+        --noproxy '*' https://origin.example.test:29982/ >/dev/null; then ready=1; break; fi
+    sleep .1
+done
+test "$ready" = 1
+status() { curl --noproxy '*' --silent --show-error --max-time 5 -o /dev/null -w '%{http_code}' "$@"; }
+header='Authorization: Bearer Correct.Case+Token'
+test "$(status http://127.0.0.1:29983/)" = 401
+test "$(status -H 'Authorization: Bearer correct.case+token' http://127.0.0.1:29983/)" = 401
+test "$(status -H 'Authorization: Bearer CorrectXCaseToken' http://127.0.0.1:29983/)" = 401
+test "$(status -H "$header" http://127.0.0.1:29983/)" = 200
+test "$(status -H "$header" http://127.0.0.1:29984/)" = 502
+test "$(status -H "$header" http://127.0.0.1:29985/)" = 502
+test "$(status -H "$header" http://127.0.0.1:29986/)" = 200
+test "$(curl --noproxy '*' --silent --fail -H "$header" http://127.0.0.1:29983/)" = 'received-authorization:'
+echo 'PASS: trusted CA/name, wrong name, untrusted CA, explicit exception, exact auth, private config and direct ingress policy'

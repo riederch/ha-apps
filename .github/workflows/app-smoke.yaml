@@ -45,6 +45,7 @@ jobs:
             sudo apt-get install -y -qq --no-install-recommends nginx
           fi
           bash cloudflared_auth/tests/test_auth_proxy_http.sh
+          bash cloudflared_auth/tests/test_origin_tls.sh
       - name: Verify Cloudflared upstream prepare import
         shell: bash
         run: |

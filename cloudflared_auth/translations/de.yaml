@@ -53,6 +53,42 @@ configuration:
         description: >-
           Token, das ein Client als Authorization: Bearer Header mitsenden muss.
           Requests ohne passenden Token werden mit HTTP 401 abgewiesen.
+      origin_tls_skip_verify:
+        name: 'TLS-Pruefung ausnahmsweise deaktivieren'
+        description: >-
+          Nur temporaere Ausnahme bei HTTPS; Standard ist Zertifikatspruefung.
+      origin_tls_server_name:
+        name: 'TLS-Zertifikatsname des Origins'
+        description: >-
+          Optionaler DNS-Name im Zertifikat des HTTPS-Origins.
+      origin_tls_ca:
+        name: 'Origin-CA-Datei'
+        description: >-
+          Optionale PEM-Datei im App-Konfigurationsverzeichnis, ohne Pfad.
+  ha_origin_tls_skip_verify:
+    name: 'HA: TLS-Pruefung ausnahmsweise deaktivieren'
+    description: >-
+      Nur temporaere Ausnahme bei HTTPS; Standard ist Zertifikatspruefung.
+  ha_origin_tls_server_name:
+    name: 'HA: TLS-Zertifikatsname des Origins'
+    description: >-
+      Optionaler DNS-Name im Zertifikat des HTTPS-Origins.
+  ha_origin_tls_ca:
+    name: 'HA: Origin-CA-Datei'
+    description: >-
+      Optionale PEM-Datei im App-Konfigurationsverzeichnis, ohne Pfad.
+  catch_all_origin_tls_skip_verify:
+    name: 'Catch-all: TLS-Pruefung ausnahmsweise deaktivieren'
+    description: >-
+      Nur temporaere Ausnahme bei HTTPS; Standard ist Zertifikatspruefung.
+  catch_all_origin_tls_server_name:
+    name: 'Catch-all: TLS-Zertifikatsname des Origins'
+    description: >-
+      Optionaler DNS-Name im Zertifikat des HTTPS-Origins.
+  catch_all_origin_tls_ca:
+    name: 'Catch-all: Origin-CA-Datei'
+    description: >-
+      Optionale PEM-Datei im App-Konfigurationsverzeichnis, ohne Pfad.
   post_quantum:
     name: Post-Quanten-Kryptografie verwenden
     description: >-

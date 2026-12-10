@@ -1,6 +1,6 @@
 ---
 name: Cloudflared Origin Auth
-version: "7.0.23-rch1"
+version: "7.0.23-rch2"
 slug: cloudflared_auth
 description: >-
   Cloudflare Tunnel for Home Assistant with Basic or Bearer access protection
@@ -31,6 +31,15 @@ schema:
       basic_auth_username: str?
       basic_auth_password: password?
       bearer_token: password?
+      origin_tls_skip_verify: bool?
+      origin_tls_server_name: str?
+      origin_tls_ca: str?
+  ha_origin_tls_skip_verify: bool?
+  ha_origin_tls_server_name: str?
+  ha_origin_tls_ca: str?
+  catch_all_origin_tls_skip_verify: bool?
+  catch_all_origin_tls_server_name: str?
+  catch_all_origin_tls_ca: str?
   tunnel_name: str?
   catch_all_service: str?
   nginx_proxy_manager: bool?

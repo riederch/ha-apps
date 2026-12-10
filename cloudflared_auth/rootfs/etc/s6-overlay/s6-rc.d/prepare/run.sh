@@ -34,6 +34,8 @@ eval "$(
         sed '1s/createConfig/createConfig_upstream/'
 )"
 
+source "$(dirname "${BASH_SOURCE[0]}")/origin-tls.sh"
+
 validateOriginAuth() {
     local additional_host
     local hostname
@@ -67,7 +69,7 @@ validateOriginAuth() {
                 *) bashio::exit.nok "Authentication for '${hostname}' requires an http:// or https:// service" ;;
             esac
 
-            if ! [[ ${service} =~ ^https?://[^/]+/?$ ]]; then
+            if ! [[ ${service} =~ ^https?://([A-Za-z0-9_.-]+|\[[0-9A-Fa-f:.]+\])(:[0-9]{1,5})?/?$ ]]; then
                 bashio::exit.nok "Authenticated service for '${hostname}' must not contain a URL path"
             fi
 
@@ -121,6 +123,8 @@ writeAuthProxyHeader() {
         resolver="127.0.0.11"
     fi
 
+    (umask 077; : >"${AUTH_PROXY_CONFIG}") || bashio::exit.nok "Cannot create private authentication proxy configuration"
+    chmod 600 "${AUTH_PROXY_CONFIG}" || bashio::exit.nok "Cannot secure authentication proxy configuration"
     cat >"${AUTH_PROXY_CONFIG}" <<NGINX
 worker_processes 1;
 pid /tmp/nginx-origin-auth.pid;
@@ -143,6 +147,26 @@ appendAuthProxyServer() {
     local service="${2%/}"
     local auth_type="$3"
     local expected_authorization="$4"
+    local tls_skip="${5:-false}"
+    local tls_name="${6:-}"
+    local tls_ca="${7:-}"
+    local verify=on
+    local expected_regex
+    # Nginx literal map keys are case-insensitive; authorization tokens are not.
+    expected_regex="${expected_authorization//./[.]}"
+    expected_regex="${expected_regex//+/[+]}"
+    [[ "$tls_skip" != true ]] || verify=off
+    local tls_directives=""
+    if [[ "$service" == https://* ]]; then
+        tls_directives="proxy_ssl_server_name on;
+            proxy_ssl_verify $verify;
+            proxy_ssl_verify_depth 5;
+            proxy_ssl_trusted_certificate \"${tls_ca:-/etc/ssl/certs/ca-certificates.crt}\";"
+        if [[ -n "$tls_name" ]]; then
+            tls_directives="$tls_directives
+            proxy_ssl_name \"$tls_name\";"
+        fi
+    fi
     local map_name="auth_ok_${port}"
     local challenge
 
@@ -156,7 +180,7 @@ appendAuthProxyServer() {
 
     map \$http_authorization \$${map_name} {
         default 0;
-        "${expected_authorization}" 1;
+        "~^${expected_regex}$" 1;
     }
 
     map \$${map_name} \$auth_challenge_${port} {
@@ -186,8 +210,7 @@ appendAuthProxyServer() {
             # forwarded to the protected origin service.
             proxy_set_header Authorization "";
 
-            proxy_ssl_server_name on;
-            proxy_ssl_verify off;
+            ${tls_directives}
         }
     }
 NGINX
@@ -204,10 +227,12 @@ prepareOriginAuthHosts() {
     local bearer_token
     local expected_authorization
     local auth_type
+    local tls_skip tls_name tls_ca
     local proxy_port
     local proxy_count=0
 
     AUTH_EXPECTED_ROUTES='[]'
+    AUTH_TLS_ROUTES='[]'
     rm -f "${AUTH_PROXY_CONFIG}"
 
     for additional_host in "${additional_hosts[@]}"; do
@@ -217,8 +242,14 @@ prepareOriginAuthHosts() {
         basic_auth_password=$(bashio::jq "${additional_host}" '.basic_auth_password // ""')
         bearer_token=$(bashio::jq "${additional_host}" '.bearer_token // ""')
 
+        tls_skip=$(bashio::jq "${additional_host}" '.origin_tls_skip_verify // false')
+        tls_name=$(bashio::jq "${additional_host}" '.origin_tls_server_name // ""')
+        tls_ca=$(bashio::jq "${additional_host}" '.origin_tls_ca // ""')
+        validateOriginTlsPolicy "$service" "$tls_skip" "$tls_name" "$tls_ca"
+
         sanitized_host=$(bashio::jq "${additional_host}" \
-            'del(.basic_auth_username, .basic_auth_password, .bearer_token)')
+            'del(.basic_auth_username, .basic_auth_password, .bearer_token,
+                 .origin_tls_skip_verify, .origin_tls_server_name, .origin_tls_ca)')
 
         expected_authorization=""
         auth_type=""
@@ -236,7 +267,11 @@ prepareOriginAuthHosts() {
             fi
 
             proxy_port=$((AUTH_PROXY_PORT_BASE + proxy_count))
-            appendAuthProxyServer "${proxy_port}" "${service}" "${auth_type}" "${expected_authorization}"
+            if [[ "$tls_skip" == true ]]; then
+                bashio::log.warning "Explicit origin TLS verification exception for ${hostname}"
+            fi
+            appendAuthProxyServer "${proxy_port}" "${service}" "${auth_type}" "${expected_authorization}" \
+                "$tls_skip" "$tls_name" "$TLS_CA_PATH"
 
             # Verify each protected hostname against exactly one generated
             # cloudflared ingress route. Count-only checks can miss duplicates.
@@ -251,6 +286,8 @@ prepareOriginAuthHosts() {
 
             bashio::log.info "Enabled ${auth_type} access protection for ${hostname} via 127.0.0.1:${proxy_port}"
             proxy_count=$((proxy_count + 1))
+        else
+            appendDirectTlsRoute "$hostname" "$service" "$tls_skip" "$tls_name" "$tls_ca"
         fi
 
         sanitized_hosts+=("${sanitized_host}")
@@ -259,7 +296,7 @@ prepareOriginAuthHosts() {
     if [[ ${proxy_count} -gt 0 ]]; then
         printf '%s\n' '}' >>"${AUTH_PROXY_CONFIG}"
         chmod 600 "${AUTH_PROXY_CONFIG}"
-        nginx -t -c "${AUTH_PROXY_CONFIG}" >/dev/null || \
+        nginx -t -c "${AUTH_PROXY_CONFIG}" >/dev/null 2>&1 || \
             bashio::exit.nok "Generated authentication proxy configuration is invalid"
         bashio::log.info "Prepared access protection for ${proxy_count} additional host(s)"
     else
@@ -294,7 +331,11 @@ createConfig() {
     local default_config="/tmp/config.json"
 
     prepareOriginAuthHosts
+    prepareStandardTlsRoutes
     createConfig_upstream
+    applyOriginTlsPolicies "$default_config"
+    cloudflared tunnel --config="$default_config" --loglevel "$CLOUDFLARED_LOG" ingress validate ||
+        bashio::exit.nok "Verified origin TLS ingress configuration is invalid"
 
     if [[ -f "${AUTH_PROXY_CONFIG}" ]]; then
         validateProtectedIngressRoutes "${default_config}"

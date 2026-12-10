@@ -134,3 +134,53 @@ Cloudflared runtime: `2026.11.2`.
 - Rollback: stop app, restore `7.0.21-rch2` and matching app data; verify protected ingress before reconnecting clients.
 
 Source: https://github.com/homeassistant-apps/app-cloudflared/releases/tag/v7.0.23
+
+
+## Origin TLS verification (7.0.23-rch2 candidate)
+
+HTTPS origins now verify certificate trust and name by default in both the
+local authentication proxy and direct Cloudflared ingress. Public
+client-to-Cloudflare TLS is independent of this origin trust boundary.
+Existing HTTP origins retain their behavior. The previous version's global
+`noTLSVerify: true` is replaced with explicit per-route policies; the
+resulting ingress is validated again before startup.
+
+**Migration before installation:** Inventory every HTTPS origin including
+the default Home Assistant route and catch-all. Existing self-signed or
+hostname-mismatched certificates may no longer work without configuration.
+
+```yaml
+additional_hosts:
+  - hostname: api.example.com
+    service: https://192.168.1.30:8443
+    bearer_token: "example-placeholder"
+    origin_tls_server_name: internal.example.com
+    origin_tls_ca: internal-ca.pem
+```
+
+The expected certificate name is the origin host by default. Set
+`origin_tls_server_name` to the DNS name in the origin certificate when
+connecting via IP or an internal alias. A custom CA must be a readable
+PEM file in the app's config directory (`/config/internal-ca.pem` in the
+container); provide the trust anchor/required chain, never a private key.
+Without this option the system trust store is used. A custom CA is not
+accepted alongside a skip-verification exception.
+
+For the generated Home Assistant route use the top-level
+`ha_origin_tls_server_name`, `ha_origin_tls_ca`, and
+`ha_origin_tls_skip_verify`; for an HTTPS catch-all use
+`catch_all_origin_tls_server_name`, `catch_all_origin_tls_ca`, and
+`catch_all_origin_tls_skip_verify`. The top-level fields must not be set
+for absent or non-HTTPS origins. `origin_tls_skip_verify: true` (or its
+top-level counterparts) is an explicit, logged, temporary compatibility
+exception only. Prefer trusted certificates. For remote-managed tunnels,
+origin trust and access policy are managed on the Cloudflare side.
+
+The protected proxy still strips the Authorization header; token matching
+is now case-sensitive and its config is private from creation. Listener
+checks inspect only generated listen directives, not arbitrary origin URLs.
+
+**Acceptance:** Run the automated TLS/auth matrix plus a real configuration
+inventory, tunnel reconnect, HA/default/catch-all and protected routes,
+WebSocket/streamable HTTP. Backup before changing options. No automatic
+deployment. See MIGRATIONS.md for rollback.
