@@ -243,3 +243,8 @@ Copyright (c) 2023–2026 flixlix. Vollständiger Original-Lizenztext:
 Details zur exakten Version und Anpassung:
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) und
 [Flow-Card-Dokumentation](docs/local-ems-flow.md).
+
+
+## Local EMS 0.5.0b8 – Monatsspitze
+
+Native Leistungsentität `Monthly peak demand` (kW): höchster bestätigter Netzbezugs-Mittelwert abgeschlossener lokaler Viertelstunden im laufenden Monat. Native HA-Zustandswiederherstellung, Recorder-Rekonstruktion, Qualitäts-/Abdeckungsattribute und Monatswechsel; keine Forecasts oder zusätzliche Verbrauchsdatenbank. Details: [Local EMS – Monatsspitze](docs/local-ems.md#monatsspitze-ab-050b8).

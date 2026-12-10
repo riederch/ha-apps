@@ -6,12 +6,14 @@ on:
       - "custom_components/local_ems/**"
       - "tests/test_local_ems_*.py"
       - "tests/test-local-ems-*.mjs"
+      - "tests/local_ems_ha_runtime.py"
       - ".github/workflows/local-ems-tests.yml"
   push:
     paths:
       - "custom_components/local_ems/**"
       - "tests/test_local_ems_*.py"
       - "tests/test-local-ems-*.mjs"
+      - "tests/local_ems_ha_runtime.py"
 
 jobs:
   core-tests:
@@ -44,3 +46,33 @@ jobs:
           node --check custom_components/local_ems/frontend/local-ems-peak-gauge-card.mjs
       - name: Run energy-flow unit tests
         run: node --test tests/test-local-ems-flow.mjs tests/test-local-ems-peak-gauge.mjs
+
+
+  ha-runtime:
+    name: Home Assistant 2026.12.1 monthly peak runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run real HA Recorder, entity and restart smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          image=ghcr.io/home-assistant/home-assistant:2026.12.1
+          docker pull --platform linux/amd64 "$image"
+          fixture="$(mktemp -d "$RUNNER_TEMP/local-ems-ha.XXXXXX")"
+          trap 'rm -rf -- "$fixture"' EXIT
+          mkdir -p "$fixture/custom_components"
+          cp -a custom_components/local_ems "$fixture/custom_components/"
+          for stage in seed restore; do
+            docker run --rm --network none --cap-drop ALL \
+              --security-opt no-new-privileges \
+              --user "$(id -u):$(id -g)" -e HOME=/config \
+              --mount "type=bind,src=$fixture,dst=/config" \
+              --mount "type=bind,src=$PWD/tests/local_ems_ha_runtime.py,dst=/runtime-test.py,readonly" \
+              --entrypoint python "$image" /runtime-test.py /config "$stage"
+          done
