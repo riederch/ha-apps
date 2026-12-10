@@ -59,8 +59,11 @@ jobs:
           printf '%s\n' 'FROM cf-origin-auth-test-base' 'RUN apk add --no-cache python3' \
             | docker build -t cf-origin-auth-test -f - .
           cert_dir="$(mktemp -d "$RUNNER_TEMP/cf-fixture-certs.XXXXXX")"
-          trap 'rm -rf -- "$cert_dir"' EXIT
+          trap 'sudo -n rm -rf -- "$cert_dir"' EXIT
           bash cloudflared_auth/tests/generate_tls_fixture.sh "$cert_dir"
+          # The test container drops DAC_OVERRIDE; give its root user ownership
+          # of these disposable private keys rather than widening permissions.
+          sudo -n chown -R 0:0 "$cert_dir"
           docker run --rm --network none --entrypoint /bin/bash \
             --cap-drop ALL --cap-add CHOWN --cap-add SETUID --cap-add SETGID \
             --security-opt no-new-privileges \
