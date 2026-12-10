@@ -1,6 +1,6 @@
 # Local EMS: Architektur und Umsetzungsstand
 
-**Aktueller Stand:** 0.5.0b8, `main`, 10.12.2026 ([PR #53](https://github.com/riederch/ha-apps/pull/53)). Beta, ausschließlich lesende Geräteintegration. Die CI einschließlich isoliertem HA-Laufzeittest ist bestanden; produktive Standortabnahme und Abgleich mit den Netzbetreiberwerten sind offen.
+**Entwicklungsstand:** 0.5.0b9 (wirtschaftliches Leistungsziel, [PR #56](https://github.com/riederch/ha-apps/pull/56)), 10.12.2026. Vorherige geprüfte Basis: 0.5.0b8 ([PR #53](https://github.com/riederch/ha-apps/pull/53)). Beta, ausschließlich lesende Geräteintegration. Produktive Standortabnahme und Abgleich mit den Netzbetreiberwerten sind offen.
 
 ## Ziel
 
@@ -11,10 +11,11 @@ Verbrauchsdatenbank** und übernimmt **keine sicherheitskritische Netzregelung**
 
 ### Module und Umsetzungsstand
 
-| Modul | Realisiert in 0.5.0b8 | Weiterentwicklung |
+| Modul | Realisiert bis 0.5.0b9 | Weiterentwicklung |
 |---|---|---|
 | Viertelstunden-Peak-Monitor | Netzbezugsenergie, Ist-Durchschnitt, committed, Prognose, Warnung und Restbudget | Abgleich mit offiziellen Messwerten, Langzeitbetrieb |
 | Monatsspitze | Maximum abgeschlossener Viertelstunden im lokalen Kalendermonat, native HA-Entität, RestoreSensor, Recorder-Recovery, Abdeckung und Vormonatswert | Standortabnahme und Vergleich mit der leistungsabhängigen Netzabrechnung |
+| Wirtschaftliches Leistungsziel | Optionaler Basiswert und exakte beobachtete Monatsspitze; feste Leistungsgrenze bleibt Obergrenze | Separat abgenommene Regler- und Aktorikmodule |
 | Geräteverwaltung | Registry flexibler Verbraucher und Wallboxen über UI; Status und geschätzte Leistung | Koordination von Priorität, Mindestlaufzeit und Überschussreserve |
 | Energiefluss | Herstellerneutrale HA-Leistungsquellen, Vorzeichen-Normierung, eingebetteter Original-PFCP-Renderer | Weitergehende Energiebilanz und Überschussoptimierung |
 | Netz-/EPS-Sicherheit | Beobachtung von Netzzustand, Kontakt, Heartbeat und Modus; fail-closed Freigabe, Lastabwurfanforderung | Separate, validierte Aktorik; keine sicherheitskritische Netzschutzfunktion im EMS-Core |
@@ -121,7 +122,9 @@ keine eigene dauerhafte Roh-Verbrauchshistorie. Die Monatsspitze beobachtet
 beide Ereignistypen separat, hält einen begrenzten Intervallpuffer und
 speichert lediglich das abgeleitete Aggregat über HA.
 
-## Installation über HACS
+## Installation über HACS (ältere HA-Versionen)
+
+**HA 2026.11+:** Der neue Marketplace verlangt eine eigenständige Quelle ohne HA-OS-Apps. Die Auslagerung ist unter [Issue #39](https://github.com/riederch/ha-apps/issues/39) dokumentiert. Bestehende Config-Entries und Dateien bleiben erhalten, bis der Quellenwechsel geprüft ist.
 
 Die Integration befindet sich im Repository `riederch/ha-apps` auf `main`
 und wird als benutzerdefinierte HACS-Integration installiert. Die
@@ -313,3 +316,12 @@ Flow, Entitätsregistrierung, Recorder-Rekonstruktion, live `state_changed` /
 HA-Prozess mit nativer Zustandswiederherstellung und der lokale Monatswechsel.
 Nur der Uhrzeitgeber der Monatsspitze wird im Test auf definierte historische
 Zeitpunkte gesetzt; es wird kein produktives HA-System angesprochen.
+
+
+## Wirtschaftliches Leistungsziel (0.5.0b9, Kandidat)
+
+Unter **Konfigurieren → Wirtschaftliches Leistungsziel** ist die zusätzliche Berechnung standardmäßig deaktiviert. Der konfigurierbare Basiswert startet bei 3 kW (Beispielwert, keine Tarifvorgabe). Die vorhandene feste Leistungsgrenze bleibt unverändert und ist die absolute Obergrenze dieser Empfehlung. Das wirtschaftliche Ziel ist `min(feste Grenze, max(Basiswert, exakt beobachtete Monatsspitze))`. Eine unvollständige Historie mit einer bestätigten exakten Spitze liefert lediglich einen beobachteten unteren Grenzwert; fehlende Viertelstunden erhöhen ihn nicht. Geschätzte, fremde, laufende, rekonstruierende oder aus einem anderen Monat stammende Daten fallen auf den gekappten Basiswert zurück. Der Sensor `sensor.local_ems_economic_demand_target` (tatsächliche Entity-ID abhängig von Registry) enthält Grund, Datenabdeckung und verwendete Grenzwerte. Prognosen und laufende committed-Werte verändern das wirtschaftliche Ziel nicht. Beim lokalen Monatswechsel wird der Basiswert wieder verwendet, bis ein neuer exakter abgeschlossener Wert vorliegt.
+
+Die Berechnung ist ausschließlich eine Empfehlung. Keine Service-Aufrufe, keine Änderungen der bestehenden Warnschwelle, keine Änderung der HA-Grid/EPS-Freigabe, keine Sofar-/Wallbox-/Verbraucherbefehle. Der feste Grenzwert ist kein zertifizierter elektrischer Schutz; die offizielle Abrechnungsübereinstimmung und reale Aktorik benötigen eigene Abnahme. Die spätere Regelung muss den tatsächlichen Messwert, Datenqualität und Sicherheitsfreigabe separat berücksichtigen.
+
+Der zusätzliche isolierte HA-Test prüft die tatsächliche Options-UI, standardmäßig deaktivierten Sensor, exakte Spitzenfortschreibung, fehlende Viertelstunde, Reload, Neustart und Monatswechsel. Er verwendet ausschließlich synthetische Zählerwerte.

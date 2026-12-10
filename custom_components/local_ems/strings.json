@@ -46,7 +46,8 @@
           "add_wallbox": "Add wallbox",
           "edit_wallbox": "Edit wallbox",
           "remove_wallbox": "Remove wallbox",
-          "grid_safety": "Grid/EPS safety and inverter operating mode"
+          "grid_safety": "Grid/EPS safety and inverter operating mode",
+          "economic_target": "Economic demand target"
         }
       },
       "peak_settings": {
@@ -181,6 +182,14 @@
           "operating_mode_entity": "Inverter operating mode entity (optional)",
           "mode_allowed_values": "Allowed operating-mode values (comma separated)",
           "grid_recovery_seconds": "Stable grid recovery delay (seconds)"
+        }
+      },
+      "economic_target": {
+        "title": "Economic demand target",
+        "description": "Optional read-only recommendation using the exact observed monthly peak, capped by the fixed demand limit. Missing or estimated data falls back to the base target. No device control.",
+        "data": {
+          "economic_target_enabled": "Calculate economic target",
+          "economic_base_kw": "Economic base target (kW)"
         }
       }
     },
