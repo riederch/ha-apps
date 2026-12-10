@@ -76,9 +76,12 @@ python3 -u - "$TEST_DIR" <<'PY' &
 import http.server, ssl, sys
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
+        body = ("received-authorization:" + self.headers.get("Authorization", "")).encode()
         self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Connection", "close")
         self.end_headers()
-        self.wfile.write(("received-authorization:" + self.headers.get("Authorization", "")).encode())
+        self.wfile.write(body)
     def log_message(self, *args):
         pass
 server = http.server.HTTPServer(("127.0.0.1", 29982), Handler)
