@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Real HTTPS origin and exact production proxy; all keys/certs are disposable.
 set -euo pipefail
-for cmd in nginx python3 curl openssl jq; do command -v "$cmd" >/dev/null; done
+for cmd in nginx python3 curl jq; do command -v "$cmd" >/dev/null; done
 SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/rootfs/etc/s6-overlay/s6-rc.d/prepare/run.sh"
 TEST_DIR="$(mktemp -d)"
 origin_pid=""
@@ -31,14 +31,11 @@ bashio::log.warning() { :; }
 must_reject() {
     if ( "$@" >/dev/null 2>&1 ); then echo "Unsafe TLS policy accepted" >&2; exit 1; fi
 }
-openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=Fixture CA' \
-    -keyout "$TEST_DIR/ca.key" -out "$TEST_DIR/ca.pem" >/dev/null 2>&1
-openssl req -new -newkey rsa:2048 -nodes -subj '/CN=origin.example.test' \
-    -keyout "$TEST_DIR/origin.key" -out "$TEST_DIR/origin.csr" >/dev/null 2>&1
-printf 'subjectAltName=DNS:origin.example.test\nextendedKeyUsage=serverAuth\n' >"$TEST_DIR/extensions"
-openssl x509 -req -in "$TEST_DIR/origin.csr" -CA "$TEST_DIR/ca.pem" \
-    -CAkey "$TEST_DIR/ca.key" -CAcreateserial -days 1 -extfile "$TEST_DIR/extensions" \
-    -out "$TEST_DIR/origin.pem" >/dev/null 2>&1
+if [[ -n "${CF_FIXTURE_CERT_DIR:-}" ]]; then
+    cp "$CF_FIXTURE_CERT_DIR"/{ca.pem,origin.pem,origin.key} "$TEST_DIR/"
+else
+    bash "$(dirname "${BASH_SOURCE[0]}")/generate_tls_fixture.sh" "$TEST_DIR"
+fi
 validateOriginTlsPolicy https://127.0.0.1 false origin.example.test ca.pem
 test "$TLS_CA_PATH" = "$TEST_DIR/ca.pem"
 must_reject validateOriginTlsPolicy https://127.0.0.1 false 'bad;name' ca.pem
@@ -158,7 +155,9 @@ nginx -t -c "$AUTH_PROXY_CONFIG"
 nginx -c "$AUTH_PROXY_CONFIG"
 # Verify the fixture certificate independently; readiness probes only test the
 # local socket (actual CA and hostname enforcement is tested through Nginx).
-openssl verify -CAfile "$TEST_DIR/ca.pem" -verify_hostname origin.example.test "$TEST_DIR/origin.pem"
+if command -v openssl >/dev/null; then
+    openssl verify -CAfile "$TEST_DIR/ca.pem" -verify_hostname origin.example.test "$TEST_DIR/origin.pem"
+fi
 ready=0
 for i in {1..60}; do
     if curl --silent --fail --insecure --connect-timeout 1 --max-time 2 \

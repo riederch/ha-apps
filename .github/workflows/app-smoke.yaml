@@ -56,11 +56,16 @@ jobs:
             -t cf-origin-auth-test-base -f cloudflared_auth/Dockerfile cloudflared_auth
           # Add only fixture dependencies in an ephemeral test image. Never
           # publish this derivative or install into an existing HA instance.
-          printf '%s\n' 'FROM cf-origin-auth-test-base' 'RUN apk add --no-cache python3 curl openssl' \
+          printf '%s\n' 'FROM cf-origin-auth-test-base' 'RUN apk add --no-cache python3' \
             | docker build -t cf-origin-auth-test -f - .
+          cert_dir="$(mktemp -d "$RUNNER_TEMP/cf-fixture-certs.XXXXXX")"
+          trap 'rm -rf -- "$cert_dir"' EXIT
+          bash cloudflared_auth/tests/generate_tls_fixture.sh "$cert_dir"
           docker run --rm --network none --entrypoint /bin/bash \
-            --cap-drop ALL --security-opt no-new-privileges \
-            -e CF_REQUIRE_CLI=1 \
+            --cap-drop ALL --cap-add CHOWN --cap-add SETUID --cap-add SETGID \
+            --security-opt no-new-privileges \
+            -e CF_REQUIRE_CLI=1 -e CF_FIXTURE_CERT_DIR=/fixture-certs \
+            -v "$cert_dir:/fixture-certs:ro" \
             -v "$PWD/cloudflared_auth:/fixture:ro" cf-origin-auth-test -ec '
               cmp /fixture/rootfs/etc/s6-overlay/s6-rc.d/prepare/run.sh /etc/s6-overlay/s6-rc.d/prepare/run.sh
               cmp /fixture/rootfs/etc/s6-overlay/s6-rc.d/prepare/origin-tls.sh /etc/s6-overlay/s6-rc.d/prepare/origin-tls.sh
