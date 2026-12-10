@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from math import isfinite
 from typing import Any
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 @dataclass(frozen=True)
@@ -58,7 +58,11 @@ def economic_demand_target(
 
     if now.tzinfo is None or not source_entity:
         return DemandTarget(None, "invalid_context", floor_kw=floor, ceiling_kw=cap)
-    local = now.astimezone(ZoneInfo(timezone_name))
+    try:
+        zone = ZoneInfo(timezone_name)
+        local = now.astimezone(zone)
+    except (ZoneInfoNotFoundError, TypeError, ValueError, OverflowError):
+        return DemandTarget(None, "invalid_context", floor_kw=floor, ceiling_kw=cap)
     if (monthly.get("month") != local.strftime("%Y-%m")
             or monthly.get("source_entity") != source_entity
             or monthly.get("timezone") != timezone_name):
@@ -76,7 +80,7 @@ def economic_demand_target(
         if start.tzinfo is None:
             return fallback("invalid_peak_interval")
         start = start.astimezone(UTC)
-        local_start = start.astimezone(ZoneInfo(timezone_name))
+        local_start = start.astimezone(zone)
         if (local_start.strftime("%Y-%m") != local.strftime("%Y-%m")
                 or local_start.minute % 15 != 0
                 or local_start.second or local_start.microsecond

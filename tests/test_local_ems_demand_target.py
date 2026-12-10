@@ -73,6 +73,11 @@ class EconomicDemandTargetTests(unittest.TestCase):
                       "2026-11-30T22:45:00+00:00", "2026-12-10T09:30:00", "invalid"):
             self.assertEqual(self.decide(monthly=dict(self.month, peak_quarter_start=start)).target_kw, 3.0)
 
+    def test_invalid_context_never_grants_target(self):
+        for other in ({"timezone_name": "Invalid/Zone"}, {"source_entity": ""},
+                      {"now": datetime(2026, 12, 10, 10, 8)}):
+            self.assertIsNone(self.decide(**other).target_kw)
+
     def test_invalid_input_never_grants_target(self):
         for v in (float("nan"), float("inf"), -1, 0, True, None):
             self.assertIsNone(self.decide(base_kw=v).target_kw)
