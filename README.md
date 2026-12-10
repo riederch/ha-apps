@@ -6,11 +6,16 @@ Eigenes Home-Assistant-Repository von Christoph Rieder mit fünf Home-Assistant-
 
 | App | Zweck |
 |---|---|
-| **Gitea** | Selbst gehosteter Git-Server direkt unter Home Assistant OS |
-| **Gitea MCP** | Schlanker Wrapper um den offiziellen Gitea-MCP-Server mit optionalem Read-only-Modus |
-| **Gitea Runner** | Schlanker Host-Mode-Wrapper um den offiziellen Gitea Runner für vertrauenswürdige Actions-Jobs |
-| **Vaultwarden** | Selbst gehosteter, Bitwarden-kompatibler Passwortmanager |
-| **Cloudflared Origin Auth** | Cloudflare Tunnel mit optionalem Basic-/Bearer-Zugriffsschutz für zusätzliche Hosts |
+| [**Gitea**](gitea/README.md) | Selbst gehosteter Git-Dienst mit Repositories, Issues, Pull Requests, SSH und Actions |
+| [**Gitea MCP**](gitea_mcp/README.md) | MCP über Streamable HTTP mit strukturiertem Dateizugriff, Binär-Uploads und optionalem Read-only-Modus |
+| [**Gitea Runner**](gitea_runner/README.md) | Vertrauenswürdige Host-Mode-Actions mit Git, Python und Node.js; aktuelle Zwischenversion unterstützt beide Checkout-Verfahren |
+| [**Vaultwarden**](vaultwarden/README.md) | Selbst gehosteter, Bitwarden-kompatibler Passwortmanager |
+| [**Cloudflared Origin Auth**](cloudflared_auth/README.md) | Cloudflare Tunnel mit optionalem Basic-/Bearer-Zugriffsschutz für lokal verwaltete Zusatzhosts |
+
+Jede App besitzt eine eigene Store-Einführung und ein eigenes Icon und Logo.
+Die separat installierbare Integration [Local EMS](#local-ems-hacs-integration-beta-050b8)
+hat eigene lokale Markenbilder und eine aktuelle deutsch-/englischsprachige Einrichtung.
+[Branding-Übersicht, Herkunft und Validierung](docs/branding.md).
 
 ## Repository in Home Assistant hinzufügen
 
@@ -53,7 +58,7 @@ Die Gitea-App verwendet die etablierte Gitea-App aus [`alexbelgium/hassio-addons
 
 Gitea MCP verwendet den offiziellen Gitea-MCP-Server `1.13.0` aus `docker.gitea.com/gitea-mcp-server`; lokaler Wrapper und HTTP-Bridge ergänzen Home-Assistant-Konfiguration, strukturierte Dateiausgaben und Binär-Uploads.
 
-Gitea Runner verwendet den offiziellen Runner `5.4.1` aus `docker.io/gitea/runner`; der lokale Code ergänzt nur Home-Assistant-Konfiguration, persistente Registrierung und einen bewusst unprivilegierten Host-Mode.
+Gitea Runner verwendet den offiziellen Runner `5.4.1` aus `docker.io/gitea/runner`; der lokale Wrapper ergänzt Home-Assistant-Konfiguration, persistente Registrierung, eine bereinigte Umgebung und Node.js 24 für vertrauenswürdige Host-Mode-Workflows.
 
 Die Vaultwarden-App basiert auf [`hassio-addons/app-vaultwarden`](https://github.com/hassio-addons/app-vaultwarden) und verwendet Vaultwarden `1.37.5`.
 

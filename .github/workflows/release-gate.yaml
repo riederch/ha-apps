@@ -21,7 +21,9 @@ jobs:
         uses: actions/checkout@v7.0.1
       - name: Verify all app runtime/version relationships
         run: python3 scripts/verify_ha_app_versions.py
-      - name: Assert that intentionally inconsistent versions are rejected
+      - name: Verify HA app and integration branding assets
+        run: python3 scripts/verify_branding.py
+      - name: Test release and branding validators
         run: python3 -m unittest discover -s scripts/tests -v
       - name: Run lightweight security and protocol regression tests
         shell: bash
