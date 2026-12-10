@@ -12,6 +12,9 @@ from homeassistant.helpers import selector
 from .const import (
     CONF_CONSUMERS,
     CONF_ENERGY_SOURCES,
+    CONF_ECONOMIC_TARGET_ENABLED,
+    CONF_ECONOMIC_BASE_KW,
+    DEFAULT_ECONOMIC_BASE_KW,
     CONF_LIMIT_KW,
     CONF_SOURCE,
     CONF_STALE_SECONDS,
@@ -324,7 +327,7 @@ class LocalEMSOptionsFlow(config_entries.OptionsFlow):
 
     async def async_step_init(self, user_input: dict | None = None):
         choices = [
-            "peak_settings", "energy_sources", "grid_safety",
+            "peak_settings", "economic_target", "energy_sources", "grid_safety",
             "add_consumer", "add_wallbox"
         ]
         if self._items(CONF_CONSUMERS):
@@ -382,6 +385,24 @@ class LocalEMSOptionsFlow(config_entries.OptionsFlow):
                 }
             ),
             errors=errors,
+        )
+
+    async def async_step_economic_target(self, user_input: dict | None = None):
+        """Configure the advisory target independently of the fixed limit."""
+        opts = self.config_entry.options
+        if user_input is not None:
+            updated = dict(opts)
+            updated.update(user_input)
+            return self._finish(updated)
+        return self.async_show_form(
+            step_id="economic_target",
+            data_schema=vol.Schema({
+                vol.Required(CONF_ECONOMIC_TARGET_ENABLED,
+                             default=opts.get(CONF_ECONOMIC_TARGET_ENABLED, False)): bool,
+                vol.Required(CONF_ECONOMIC_BASE_KW,
+                             default=opts.get(CONF_ECONOMIC_BASE_KW, DEFAULT_ECONOMIC_BASE_KW)):
+                    vol.All(vol.Coerce(float), vol.Range(min=0.1, max=100)),
+            }),
         )
 
     async def async_step_energy_sources(self, user_input: dict | None = None):
