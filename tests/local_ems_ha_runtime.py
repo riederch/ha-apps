@@ -153,6 +153,15 @@ async def run(config_dir: str, stage: str) -> None:
             assert entity_id(entry) == eid
             state = await wait_for(hass, eid, matches(16, 4, 1), "Config-entry reload")
             assert state.attributes["checkpoint"]["cursor"] == (start + 5 * QUARTER).isoformat()
+            registry = er.async_get(hass)
+            entities = sorted((item.entity_id, item.unique_id) for item in
+                              er.async_entries_for_config_entry(registry, entry.entry_id))
+            import json
+            (Path(config_dir) / "fixture-identity.json").write_text(json.dumps({
+                "entry_id": entry.entry_id, "data": dict(entry.data),
+                "options": dict(entry.options), "entities": entities,
+                "monthly_entity": eid,
+            }), encoding="utf-8")
             await RestoreStateData.async_save_persistent_states(hass)
             print("SEED PASSED: actual HA events, Recorder recovery and reload", flush=True)
         else:
@@ -160,6 +169,15 @@ async def run(config_dir: str, stage: str) -> None:
             assert len(entries) == 1
             entry = entries[0]
             eid = entity_id(entry)
+            import json
+            identity = json.loads((Path(config_dir) / "fixture-identity.json").read_text(encoding="utf-8"))
+            assert entry.entry_id == identity["entry_id"]
+            assert dict(entry.data) == identity["data"] and dict(entry.options) == identity["options"]
+            assert eid == identity["monthly_entity"]
+            entities = sorted([item.entity_id, item.unique_id] for item in
+                              er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id))
+            assert entities == identity["entities"], (entities, identity["entities"])
+            print("PASS: existing entry, options, entity and unique IDs preserved", flush=True)
             state = await wait_for(hass, eid, matches(16, 4, 1), "New HA process restored peak")
             assert state.attributes["coverage"] == "partial"
             assert state.attributes["peak_quarter_start"] == (start + 2 * QUARTER).isoformat()

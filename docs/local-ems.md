@@ -81,11 +81,7 @@ garantieren.
 
 ## Repository und Installation
 
-Das Repository enthält bereits **Home-Assistant-Apps**; diese bleiben in
-ihren bisherigen Unterverzeichnissen. Die zusätzliche Integration lebt unter
-\`custom_components/local_ems/\`, mit \`hacs.json\` im Repository-Stamm.
-HACS installiert nur die Integration, nicht die Apps. Der HA-App-Store
-bleibt von der Integrationsverwendung getrennt.
+Eigenständige Integrationsstruktur für `riederch/local-ems` (geplanter Zielname). Die vorbereitete Auslagerung enthält ausschließlich die Integration, Tests und zugehörige Dokumentation. Der gemischte Quellstand `riederch/ha-apps` bleibt bis zur tatsächlichen Freigabe und Migration unverändert. Siehe [Migrationsplan](marketplace-migration.md).
 
 ## Ursprüngliche Abnahmekriterien für 0.1
 
@@ -121,24 +117,9 @@ keine eigene dauerhafte Roh-Verbrauchshistorie. Die Monatsspitze beobachtet
 beide Ereignistypen separat, hält einen begrenzten Intervallpuffer und
 speichert lediglich das abgeleitete Aggregat über HA.
 
-## Installation über HACS
+## Installation über Marketplace / HACS
 
-Die Integration befindet sich im Repository `riederch/ha-apps` auf `main`
-und wird als benutzerdefinierte HACS-Integration installiert. Die
-Geräteverwaltung wird über den bestehenden Integrationseintrag unter
-**Konfigurieren** geöffnet. Keine YAML-Datei erforderlich. Bei einem
-Update auf 0.5.0b8 wird die Monatsspitze automatisch registriert; HA-Neustart
-nach dem HACS-Download. Bereits vergebene Entitäts-IDs und Optionen werden
-nicht migriert oder umbenannt. Vor aktivem Schaltbetrieb (erst in einer
-späteren Version) sind gesonderte Gerätetests und Freigaben erforderlich.
-
-**HACS-Validierung:** Das gemeinsame `ha-apps`-Repository enthält
-gleichzeitig Home-Assistant-Apps und diese Custom-Integration. Der HACS-Check
-prüft das ganze GitHub-Repository: Beschreibung, Topics und eine sauber
-geklärte Repository-Lizenz sowie die Branding-Assets (`icon.png`).
-Diese Metadaten sind derzeit noch offen; sie werden **nicht** durch das
-Anlegen von `hacs.json` ersetzt. Eine pauschale Lizenz für vorhandenen
-Fremdcode darf nicht ohne Prüfung hinzugefügt werden.
+Nach erfolgreicher Veröffentlichung der eigenständigen Quelle: HA 2026.11+ → Einstellungen → Marketplace → Aus Link hinzufügen → `riederch/local-ems` (Integration). Ältere HA-Versionen: HACS, benutzerdefiniertes Integrationsrepository. Bestehende Installationen nicht deinstallieren, keine Config-Entry löschen und keine doppelte Integration anlegen. Der geprüfte Ablauf für den Quellenwechsel steht im [Migrationsplan](marketplace-migration.md).
 
 ## Dokumentierter Validierungsstand
 
@@ -166,30 +147,9 @@ außerhalb des Local-EMS-Prüfumfangs. Die beiden Testphasen haben bestanden.
 Die Merge-Freigabe wurde in PR #53 dokumentiert; eine unabhängige
 GitHub-Review liegt nicht vor.
 
-## HACS: eigene Quelle vs. öffentlicher Katalog
+## Marketplace: eigene Quelle vs. öffentlicher Katalog
 
-Diese Integration wird als **benutzerdefiniertes Repository** in HACS
-verwendet. Der CI-Lauf prüft die Integrationsstruktur, das Manifest,
-Branding und HACS-Konfiguration.
-
-Die **Katalog-Metadatenprüfungen** für `description` und `topics` sind
-im HACS-Action-Workflow ausdrücklich als Ausnahme dokumentiert. Die
-README-/Architekturdokumentation ersetzt diese Repository-Metadaten nicht. Diese Angaben sind für eine öffentliche Katalog-Aufnahme
-weiterhin erforderlich und **nicht als erledigt zu betrachten**.
-
-Der `license`-Check wird nur auf PR-Branches übersprungen, da GitHubs
-Lizenz-API die `LICENSE` auf dem Default-Branch auswertet. Auf `main`
-wird der Lizenz-Check erneut vollständig durchgeführt. Falls die Lizenz
-danach nicht erkannt wird, bleibt die HACS-Validierung offen.
-
-Empfohlene GitHub-Metadaten: Beschreibung `Home Assistant apps and a local,
-modular Home Energy Management System (EMS) integration`, Topics
-`home-assistant`, `hacs`, `ems`, `energy-management`.
-
-Der HACS-CI-Status mit konfigurierten Ausnahmen ist **keine Freigabe für
-den öffentlichen HACS-Katalog**. Ein Standorttest mit der tatsächlich
-installierten Home-Assistant-Version und KNG-Smartmeter-Daten ist
-zusätzlich zum bestandenen isolierten CI-Laufzeittest notwendig.
+Der Auslagerungsbranch prüft die eigenständige Struktur und behält die bisherigen Tests. GitHub-Metadatenchecks für Description und Topics sind dort vorübergehend ausgenommen, weil der Branch noch im gemischten Quellrepository liegt. Im neuen Repository müssen diese Ausnahmen entfallen. Kein Katalogeintrag, keine Veröffentlichung und keine produktive Migration werden durch einen grünen Testbranch behauptet.
 
 ## Fix 0.1.0b2: Anzeige unter Integrationen statt Helfern
 

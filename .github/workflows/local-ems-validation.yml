@@ -12,6 +12,8 @@ on:
       - "custom_components/local_ems/**"
       - "hacs.json"
       - ".github/workflows/local-ems-validation.yml"
+      - "docs/**"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -34,4 +36,5 @@ jobs:
           # Description/topics are catalog metadata and still need GitHub UI settings.
           # GitHub's license API sees the default branch only; new LICENSE is on this PR.
           # Once merged, validate the GPL license normally on main.
-          ignore: ${{ github.ref == 'refs/heads/main' && 'description topics' || 'description topics license' }}
+          # Temporary only in the source repository; never exempt the new repository.
+          ignore: ${{ github.repository == 'riederch/ha-apps' && 'description topics' || '' }}
