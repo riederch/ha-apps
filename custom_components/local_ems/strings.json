@@ -3,8 +3,8 @@
   "config": {
     "step": {
       "user": {
-        "title": "Local EMS – Peak Monitor",
-        "description": "Select a cumulative grid-import energy sensor (Wh or kWh). No YAML required.",
+        "title": "Local EMS – Energy and demand monitoring",
+        "description": "Select a cumulative grid-import energy sensor (Wh or kWh) for quarter-hour demand forecasting and monthly peak tracking. Optional energy flow and device mappings are available in Configure. This beta monitors only; it does not switch devices. No YAML required.",
         "data": {
           "source": "Import energy sensor",
           "limit_kw": "Quarter-hour demand limit (kW)",
@@ -51,7 +51,7 @@
       },
       "peak_settings": {
         "title": "Peak Monitor settings",
-        "description": "Settings for the existing quarter-hour peak monitor.",
+        "description": "Set quarter-hour demand and warning thresholds. The monthly peak records completed intervals independently of these thresholds.",
         "data": {
           "limit_kw": "Demand limit (kW)",
           "warning_kw": "Warning threshold (kW)",
