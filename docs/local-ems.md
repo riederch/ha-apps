@@ -245,3 +245,15 @@ bleiben unverändert. Kein Eingriff in Geräte oder Netzregelung.
 Offizielle Viertelstundenwerte von Kärnten Netz sind weiterhin der
 Referenzmaßstab; vor abrechnungsrelevanter Nutzung ist ein realer
 HA-Laufzeit-/Datenvergleich erforderlich.
+
+
+### Laufzeit-Abnahme der Monatsspitze
+
+Der CI-Job `Home Assistant 2026.12.1 monthly peak runtime` startet eine
+isolierte Home-Assistant-Core-Instanz mit temporärer Konfiguration, echtem
+SQLite-Recorder und künstlichem Netzbezugszähler. Geprüft werden der UI-Config-
+Flow, Entitätsregistrierung, Recorder-Rekonstruktion, live `state_changed` /
+`state_reported`, ein ungültiges Intervall, Config-Entry-Reload, ein zweiter
+HA-Prozess mit nativer Zustandswiederherstellung und der lokale Monatswechsel.
+Nur der Uhrzeitgeber der Monatsspitze wird im Test auf definierte historische
+Zeitpunkte gesetzt; es wird kein produktives HA-System angesprochen.

@@ -110,9 +110,9 @@ class LocalEMSMonthlyPeak(RestoreSensor):
     async def _on_reported(self, event: Event[EventStateReportedData]) -> None:
         self._receive(self._sample(event.data["new_state"], event.data["last_reported"]))
 
-    async def _on_timer(self, now: datetime) -> None:
+    async def _on_timer(self, _now: datetime) -> None:
         if self._tracker is not None and not self._recovering:
-            self._tracker.advance(now)
+            self._tracker.advance(dt_util.utcnow())
             self._publish()
 
     def _publish(self) -> None:

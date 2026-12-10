@@ -95,6 +95,23 @@ class MonthlyPeakTests(unittest.TestCase):
             other = MonthlyPeakTracker(now, zone, source, cp)
             self.assertIsNone(other.snapshot(now)["peak_kw"])
 
+    def test_restore_rejects_truncated_checkpoint_and_naive_cursor(self):
+        t = self.tracker()
+        t.feed(Sample(START, 100))
+        t.feed(Sample(START + QUARTER, 103))
+        now = START + QUARTER
+        checkpoint = t.snapshot(now)["checkpoint"]
+        for cp in [
+            {**checkpoint, "months": {}},
+            {**checkpoint, "cursor": now.replace(tzinfo=None).isoformat()},
+            {**checkpoint, "months": {"2026-12": {
+                **checkpoint["months"]["2026-12"], "finished": 2}}},
+        ]:
+            with self.subTest(cp=cp):
+                restored = self.tracker(now, cp)
+                self.assertEqual(restored.cursor, START)
+                self.assertIsNone(restored.snapshot(now)["peak_kw"])
+
     def test_rollover_assigns_final_old_quarter_to_old_month(self):
         boundary = datetime(2026, 12, 31, 23, tzinfo=UTC)
         t = self.tracker(boundary - QUARTER)

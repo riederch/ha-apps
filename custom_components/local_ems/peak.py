@@ -261,7 +261,10 @@ class MonthlyPeakTracker:
                     or checkpoint["source"] != self.source
                     or checkpoint["timezone"] != self.timezone_name):
                 return
-            cursor = datetime.fromisoformat(checkpoint["cursor"]).astimezone(UTC)
+            restored_cursor = datetime.fromisoformat(checkpoint["cursor"])
+            if restored_cursor.tzinfo is None:
+                return
+            cursor = restored_cursor.astimezone(UTC)
             earliest = month_start_utc(self.cursor - timedelta(seconds=1),
                                        self.timezone_name)
             if (not earliest <= cursor <= quarter_start_utc(now, self.timezone_name)
@@ -288,6 +291,18 @@ class MonthlyPeakTracker:
                             or peak_start >= cursor):
                         return
                 restored[key] = month
+            # A checkpoint may only skip intervals for which its aggregate
+            # actually accounts. Reject a truncated or inconsistent checkpoint.
+            current_start = self.cursor
+            for key, start in ((self._key(earliest), earliest),
+                               (self._key(now), current_start)):
+                end = current_start if start == earliest else quarter_start_utc(now, self.timezone_name)
+                processed = max(0, (min(cursor, end) - start) // QUARTER)
+                month = restored.get(key)
+                if month is not None and month.finished != processed:
+                    return
+                if month is None and processed and (start == current_start or cursor < current_start):
+                    return
             self.cursor = cursor
             self.months = restored
         except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
