@@ -1,5 +1,7 @@
 # Local EMS: Architektur und Umsetzungsstand
 
+**Aktueller Stand:** 0.5.0b8, `main`, 10.12.2026 ([PR #53](https://github.com/riederch/ha-apps/pull/53)). Beta, ausschließlich lesende Geräteintegration. Die CI einschließlich isoliertem HA-Laufzeittest ist bestanden; produktive Standortabnahme und Abgleich mit den Netzbetreiberwerten sind offen.
+
 ## Ziel
 
 Ein lokales, modular erweiterbares Home Energy Management System (HEMS) als
@@ -7,16 +9,20 @@ Home-Assistant-Custom-Integration. Es verwendet die vorhandenen
 Home-Assistant-Integrationen und den Recorder, speichert **keine zweite
 Verbrauchsdatenbank** und übernimmt **keine sicherheitskritische Netzregelung**.
 
-### Module
+### Module und Umsetzungsstand
 
-1. **Peak Monitor (0.1):** feste lokale Viertelstunden, kumulativer
-   Netzbezugszähler, aufgelaufene Leistung, Prognose und Warnung.
-2. **PV-Überschuss (später):** gemeinsame Leistungs- und Energiebilanz.
-3. **Wallbox (später):** Ladestrombegrenzung anhand verfügbarer Leistung.
-4. **Batterie (später):** Entladebudgets und SoC-Reserve, koordinierte
-   Schreibzugriffe auf Wechselrichter.
-5. **Netzvorgaben (später):** getrennte, zugelassene netzseitige Schnittstelle;
-   der EMS-Core darf keine Netzschutz-/Sicherheitseinrichtung ersetzen.
+| Modul | Realisiert in 0.5.0b8 | Weiterentwicklung |
+|---|---|---|
+| Viertelstunden-Peak-Monitor | Netzbezugsenergie, Ist-Durchschnitt, committed, Prognose, Warnung und Restbudget | Abgleich mit offiziellen Messwerten, Langzeitbetrieb |
+| Monatsspitze | Maximum abgeschlossener Viertelstunden im lokalen Kalendermonat, native HA-Entität, RestoreSensor, Recorder-Recovery, Abdeckung und Vormonatswert | Standortabnahme und Vergleich mit der leistungsabhängigen Netzabrechnung |
+| Geräteverwaltung | Registry flexibler Verbraucher und Wallboxen über UI; Status und geschätzte Leistung | Koordination von Priorität, Mindestlaufzeit und Überschussreserve |
+| Energiefluss | Herstellerneutrale HA-Leistungsquellen, Vorzeichen-Normierung, eingebetteter Original-PFCP-Renderer | Weitergehende Energiebilanz und Überschussoptimierung |
+| Netz-/EPS-Sicherheit | Beobachtung von Netzzustand, Kontakt, Heartbeat und Modus; fail-closed Freigabe, Lastabwurfanforderung | Separate, validierte Aktorik; keine sicherheitskritische Netzschutzfunktion im EMS-Core |
+| Wallbox/PV/Batterie-Regelung | Konfiguration und Beobachtung der Quellen und Geräte | Aktive Überschussnutzung, Ladestromregelung, Entladebudget/SoC-Reserve, koordinierte Schreibzugriffe |
+
+Die Geräte- und Freigabelogik ist in
+[Geräteverwaltung](local-ems-devices.md) beschrieben, die Visualisierung
+in [Energiefluss](local-ems-flow.md) und [Peak-Gauge](local-ems-peak-gauge.md).
 
 ## Architekturprinzipien
 
@@ -26,16 +32,21 @@ Verbrauchsdatenbank** und übernimmt **keine sicherheitskritische Netzregelung**
   ausdrücklich ein monoton steigender, *nur Netzbezug* messender Wh/kWh-Zähler
   (am Hausanschluss z. B. \`sensor.kng_p_in\`). Keine saldierte Leistung und kein
   Energy-Dashboard-Datenfeed als Ersatz für Echtzeitwerte.
-- **Datenhaltung:** Home Assistant Recorder liefert Rohhistorie.
-  Lokale Berechnungen halten nur eine flüchtige Stichprobenmenge der laufenden
-  Viertelstunde. Kein SQL, keine eigene Datenbank.
+- **Datenhaltung:** Home Assistant Recorder liefert die verfügbare Rohhistorie.
+  Viertelstundenmonitor und Monatsspitze halten begrenzte flüchtige
+  Stichprobenpuffer. Die Monatsspitze verwendet zusätzlich die HA-native
+  RestoreSensor-Zustandswiederherstellung für ihren abgeleiteten Aggregat-
+  Checkpoint; ihre Entitätszustände können vom HA Recorder aufgezeichnet
+  werden. Keine eigene Rohhistorie, keine direkten SQL-Abfragen, keine
+  zusätzliche Verbrauchsdatenbank.
 - **Zeit:** Feste Uhrzeitfenster 00, 15, 30, 45 Minuten, lokale HA-Zeitzone.
   DST-Sprünge werden als unterschiedliche UTC-Fenster behandelt.
 - **Ausfallsicherheit:** Bei fehlendem Messwert, veraltetem Sample, unmöglichem
   Zählerreset oder nicht rekonstruierbarem Viertelstundenstart keine gültige
   Prognose. Keine stillschweigende Annahme "0 kWh".
-- **Wirkungsbereich:** Die erste Version ist ausschließlich lesend.
-  Keine Sofar-, Wallbox- oder Netzbetreiber-Schreibbefehle.
+- **Wirkungsbereich:** Die aktuelle Beta ist gegenüber Geräten ausschließlich
+  lesend; Einstellungen/Registry werden über HA verwaltet. Keine Sofar-,
+  Wallbox- oder Netzbetreiber-Schreibbefehle; Freigaben sind keine Aktorik.
 
 ## Formeln
 
@@ -76,7 +87,7 @@ ihren bisherigen Unterverzeichnissen. Die zusätzliche Integration lebt unter
 HACS installiert nur die Integration, nicht die Apps. Der HA-App-Store
 bleibt von der Integrationsverwendung getrennt.
 
-## Abnahmekriterien für 0.1
+## Ursprüngliche Abnahmekriterien für 0.1
 
 - Einrichtung und Grenzwertänderung über die HA-Oberfläche (kein YAML).
 - Keine SQL-Abfragen, kein zweites Verbrauchsarchiv.
@@ -87,7 +98,7 @@ bleibt von der Integrationsverwendung getrennt.
   Fortschreibung und DST-Wechsel.
 - Testbetrieb mit dem KNG-Zähler, ohne Verbraucher zu schalten.
 
-## Bekannte Grenzen von 0.1
+## Bekannte Grenzen (weiterhin gültig)
 
 - Geringe Zähleraktualisierungsraten können Kurzfristprognosen verfälschen.
 - Datenlücken können nicht immer aus dem Recorder rekonstruierbar sein.
@@ -95,25 +106,31 @@ bleibt von der Integrationsverwendung getrennt.
   rekonstruierbar, wenn die ursprünglichen Zeitreihendaten verfügbar sind.
 - Selbstverbrauch und Einspeisung werden im Peak Monitor **nicht verrechnet**:
   nur der Zähler für echten Netzbezug zählt.
-- Monats-Spitzenhistorie wird später als eigener, HA-Statistiken-kompatibler
-  Messwert umgesetzt.
+- Die Monatsspitze basiert auf bestätigten abgeschlossenen Intervallen;
+  fehlende Rohdaten oder Heartbeats können ihre Abdeckung einschränken.
+  Bei plötzlichem Stromausfall hängt die Wiederherstellung vom zuletzt durch
+  HA gesicherten Checkpoint und der noch verfügbaren Recorder-Historie ab.
+  Die Integration garantiert keine lückenlose Abrechnungshistorie.
 
 ## Stille Messwerte / Aktualisierungen ohne Zähleränderung
 
 Der Coordinator überwacht neben `state_changed` auch `state_reported` für den
 gewählten Verbrauchszähler. Wenn der Zähler bei 0 W unverändert bleibt, ist
 ein erneutes HA-Update dennoch ein Mess-Heartbeat. Die Integration führt
-keine eigene dauerhafte Verbrauchshistorie, sondern hält nur aktuelle
-Stichproben bis zum Ende der laufenden Viertelstunde.
+keine eigene dauerhafte Roh-Verbrauchshistorie. Die Monatsspitze beobachtet
+beide Ereignistypen separat, hält einen begrenzten Intervallpuffer und
+speichert lediglich das abgeleitete Aggregat über HA.
 
 ## Installation über HACS
 
 Die Integration befindet sich im Repository `riederch/ha-apps` auf `main`
-und wird als benutzerdefinierte HACS-Integration installiert. Die neue
+und wird als benutzerdefinierte HACS-Integration installiert. Die
 Geräteverwaltung wird über den bestehenden Integrationseintrag unter
-**Konfigurieren** geöffnet. Keine YAML-Datei erforderlich. Vor einem
-produktiven Schaltbetrieb (erst in einer späteren Version) ist ein
-gesonderter HA-Laufzeit- und Gerätetest erforderlich.
+**Konfigurieren** geöffnet. Keine YAML-Datei erforderlich. Bei einem
+Update auf 0.5.0b8 wird die Monatsspitze automatisch registriert; HA-Neustart
+nach dem HACS-Download. Bereits vergebene Entitäts-IDs und Optionen werden
+nicht migriert oder umbenannt. Vor aktivem Schaltbetrieb (erst in einer
+späteren Version) sind gesonderte Gerätetests und Freigaben erforderlich.
 
 **HACS-Validierung:** Das gemeinsame `ha-apps`-Repository enthält
 gleichzeitig Home-Assistant-Apps und diese Custom-Integration. Der HACS-Check
@@ -125,11 +142,29 @@ Fremdcode darf nicht ohne Prüfung hinzugefügt werden.
 
 ## Dokumentierter Validierungsstand
 
-- Der reine Python-Rechenkern durchläuft die CI-Unittests.
-- Die Manifestvalidierung erfolgt über HA `hassfest`.
-- Die HACS-Publikationsvalidierung benötigt noch Repository-Metadaten.
-- Ein vollständiger Integrationstest in einer realen Home-Assistant-Instanz
-  steht aus. Die Software darf bis dahin nicht als produktionsbereit gelten.
+Der Funktionsstand 0.5.0b8 wurde als PR #53 implementiert und nach
+`main` gemergt (Commit
+[`05c1273`](https://github.com/riederch/ha-apps/commit/05c12733f9a16dbb5c3ce59de4f8fa432457db0b)).
+Auch die anschließenden Workflows auf diesem Commit waren erfolgreich.
+
+| Prüfung | Ergebnis / Nachweis |
+|---|---|
+| Python-Rechenkern und Regressionen | 65 Tests bestanden |
+| Frontend | 59 Tests bestanden |
+| Isolierter HA-Laufzeittest | HA Core 2026.12.1, echter SQLite-Recorder, künstliche Zählerdaten, zwei unabhängige HA-Prozesse; bestanden |
+| [Local EMS tests auf main](https://github.com/riederch/ha-apps/actions/runs/48494516621) | Erfolgreich (Core, Frontend, Laufzeit) |
+| [Integrationsvalidierung auf main](https://github.com/riederch/ha-apps/actions/runs/48494516630) | Hassfest und HACS erfolgreich; Katalog-Metadatenausnahmen bestehen fort |
+| [Release-Gate auf main](https://github.com/riederch/ha-apps/actions/runs/48494516610) | Erfolgreich |
+| Tatsächliche HA-Installation / KNG-Zähler | Noch nicht abgenommen |
+| Abrechnungsrelevante Übereinstimmung | Vergleich mit offiziellen Viertelstundenwerten offen |
+| Aktive Verbrauchersteuerung | Nicht implementiert, nicht abgenommen |
+
+Die synthetische Laufzeitprüfung ist kein Ersatz für die Standortabnahme.
+Die isolierte Testumgebung besitzt keinen externen Netzwerkzugriff;
+HA-eigene Analytics-/Marketplace-Setupfehler im Testprotokoll waren
+außerhalb des Local-EMS-Prüfumfangs. Die beiden Testphasen haben bestanden.
+Die Merge-Freigabe wurde in PR #53 dokumentiert; eine unabhängige
+GitHub-Review liegt nicht vor.
 
 ## HACS: eigene Quelle vs. öffentlicher Katalog
 
@@ -138,9 +173,8 @@ verwendet. Der CI-Lauf prüft die Integrationsstruktur, das Manifest,
 Branding und HACS-Konfiguration.
 
 Die **Katalog-Metadatenprüfungen** für `description` und `topics` sind
-im HACS-Action-Workflow ausdrücklich als Ausnahme dokumentiert, weil
-GitHub-Metadaten über den verbundenen Schreibzugang derzeit nicht editiert
-werden können. Diese Angaben sind für eine öffentliche Katalog-Aufnahme
+im HACS-Action-Workflow ausdrücklich als Ausnahme dokumentiert. Die
+README-/Architekturdokumentation ersetzt diese Repository-Metadaten nicht. Diese Angaben sind für eine öffentliche Katalog-Aufnahme
 weiterhin erforderlich und **nicht als erledigt zu betrachten**.
 
 Der `license`-Check wird nur auf PR-Branches übersprungen, da GitHubs
@@ -153,8 +187,9 @@ modular Home Energy Management System (EMS) integration`, Topics
 `home-assistant`, `hacs`, `ems`, `energy-management`.
 
 Der HACS-CI-Status mit konfigurierten Ausnahmen ist **keine Freigabe für
-den öffentlichen HACS-Katalog**. Ein Laufzeittest mit der tatsächlichen
-Home-Assistant-Version und KNG-Smartmeter-Daten ist zusätzlich notwendig.
+den öffentlichen HACS-Katalog**. Ein Standorttest mit der tatsächlich
+installierten Home-Assistant-Version und KNG-Smartmeter-Daten ist
+zusätzlich zum bestandenen isolierten CI-Laufzeittest notwendig.
 
 ## Fix 0.1.0b2: Anzeige unter Integrationen statt Helfern
 
@@ -200,3 +235,81 @@ hält ursprüngliche Ziele, verworfene Alternativen, technische Randbedingungen,
 Quellenabdeckung und offene Abnahmen fest. Es ist eine historische Referenz und
 ersetzt keine aktuelle Funktionsprüfung. Der Löschbereitschaftstest nach A1
 ist dort ausdrücklich als noch nicht bestanden dokumentiert.
+
+
+## Monatsspitze (ab 0.5.0b8)
+
+Die native Leistungsentität **Monthly peak demand** (üblicherweise
+`sensor.local_ems_monthly_peak_demand`) zeigt das Maximum der
+abgeschlossenen lokalen 15-Minuten-Intervalle des aktuellen Kalendermonats.
+Sie verwendet denselben konfigurierten kumulativen Netzbezugszähler wie der
+Peak Monitor: `P = (Zählerstand Ende - Zählerstand Beginn) × 4` in kW.
+Momentanleistung, Ist-Durchschnitt einer Teilviertelstunde, committed-Wert
+und Prognose erhöhen die Monatsspitze nicht.
+
+- Zwei tatsächlich gemessene oder innerhalb von maximal drei Minuten
+  interpolierbare Viertelstundengrenzen sind erforderlich. Keine
+  Extrapolation; Zählerresets, explizit ungültige Samples und fehlende
+  Grenzen ergeben keinen gültigen Viertelstundenwert.
+- Die Entität hält den höchsten bestätigten Wert (auch bei vorübergehend
+  ausgefallener Quelle), Zeitpunkt der Spitzenviertelstunde und
+  Grenzqualität. Sie setzt am lokalen Monatsbeginn auf unbekannt zurück,
+  bis eine gültige neue Viertelstunde vorliegt. Die letzte Viertelstunde
+  des Vormonats bleibt dem Vormonat zugeordnet (Attribut previous_month).
+- Attribute valid_quarters, missing_quarters, pending_quarters,
+  expected_completed_quarters und coverage zeigen die Datenabdeckung.
+  coverage=complete bedeutet, dass alle bisher beendeten Viertelstunden
+  rekonstruiert wurden; es ist **keine** abrechnungsrechtliche Freigabe.
+- HA Recorder liefert beim Start verfügbare Rohdaten in Sechs-Stunden-
+  Blöcken. Keine künstliche Startprobe aus einem älteren Zählerstand.
+  Recorder-Aufbewahrung, nicht aufgezeichnete Heartbeats und Ausfälle
+  können zu fehlenden Viertelstunden führen. Eine Teilrekonstruktion
+  ist als solche erkennbar, auch wenn ein Maximalwert vorhanden ist.
+- Die HA-native RestoreSensor-Zustandswiederherstellung erhält nur den
+  abgeleiteten Monatsaggregat-Checkpoint (Maximalwert, Zeitpunkt,
+  Zähler und Fortsetzungsgrenze). Keine zweite Rohhistorie oder eigene
+  Verbrauchsdatenbank. Ein anderer Netzbezugszähler oder eine geänderte
+  HA-Zeitzone nach Reload verwirft den inkompatiblen Checkpoint.
+  Die Entität nutzt die HA-Leistungsgeräteklasse und measurement-Statistik.
+- Live-Samples einschließlich unveränderter Heartbeats werden wie
+  bisher über HA-Ereignisse beobachtet. Nur ein kurzer Viertelstunden-
+  Puffer bleibt im Speicher. Bei Initialrekonstruktion können
+  zwischenzeitliche Live-Samples kurz gepuffert werden.
+
+### Entitätsvertrag
+
+| Feld | Bedeutung |
+|---|---|
+| Zustand (kW) | Maximum der bestätigten abgeschlossenen Viertelstunden; unbekannt, solange keine gültige Viertelstunde vorliegt |
+| `month`, `timezone`, `source_entity` | Lokaler Abrechnungsmonat, HA-Zeitzone, konfigurierter Netzbezugszähler |
+| `peak_quarter_start`, `peak_quality` | UTC-Startzeit der Spitzenviertelstunde; exact oder estimated_boundary |
+| `valid_quarters`, `missing_quarters`, `pending_quarters`, `expected_completed_quarters` | Bestätigte, fehlende, noch ausstehende und erwartete beendete Viertelstunden |
+| `coverage` | reconstructing, pending, partial oder complete |
+| `previous_month` | Verfügbares Aggregat des Vormonats oder null; keine vollständige eigene Monatshistorie |
+| `checkpoint` | HA-nativer Wiederherstellungszustand, kein öffentliches Konfigurationsfeld |
+
+Messprinzip: `P_quarter = 4 × (E_end - E_start)` (kW bei kWh);
+`P_month = max(P_quarter)` über gültige abgeschlossene Intervalle.
+Beispiel: 2,8 kWh ergeben 11,2 kW. Ein späterer niedrigerer Viertelstundenwert
+ändert die Spitze nicht. Eine fehlende Viertelstunde ist kein Nullwert;
+eine tatsächlich beobachtete Viertelstunde mit null Netzbezug ist gültig.
+Der Vormonatswert ist nur soweit verfügbar, wie er zuvor erfasst oder
+wiederhergestellt wurde.
+
+Die vorhandenen Forecast-/Gauge-Entitäten, deren IDs und Grenzwerte
+bleiben unverändert. Kein Eingriff in Geräte oder Netzregelung.
+Offizielle Viertelstundenwerte von Kärnten Netz sind weiterhin der
+Referenzmaßstab; vor abrechnungsrelevanter Nutzung ist ein realer
+HA-Laufzeit-/Datenvergleich erforderlich.
+
+
+### Laufzeit-Abnahme der Monatsspitze
+
+Der CI-Job `Home Assistant 2026.12.1 monthly peak runtime` startet eine
+isolierte Home-Assistant-Core-Instanz mit temporärer Konfiguration, echtem
+SQLite-Recorder und künstlichem Netzbezugszähler. Geprüft werden der UI-Config-
+Flow, Entitätsregistrierung, Recorder-Rekonstruktion, live `state_changed` /
+`state_reported`, ein ungültiges Intervall, Config-Entry-Reload, ein zweiter
+HA-Prozess mit nativer Zustandswiederherstellung und der lokale Monatswechsel.
+Nur der Uhrzeitgeber der Monatsspitze wird im Test auf definierte historische
+Zeitpunkte gesetzt; es wird kein produktives HA-System angesprochen.
