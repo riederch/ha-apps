@@ -1,6 +1,6 @@
 # Home Assistant Apps
 
-Eigenes Home-Assistant-App-Repository von Christoph Rieder.
+Eigenes Home-Assistant-Repository von Christoph Rieder mit fünf Home-Assistant-OS-Apps und der separat über HACS installierbaren **Local EMS**-Integration. Apps und Integration haben unabhängige Versionsstände und Installationswege.
 
 ## Enthaltene Apps
 
@@ -59,23 +59,91 @@ Die Vaultwarden-App basiert auf [`hassio-addons/app-vaultwarden`](https://github
 
 Cloudflared Origin Auth ist ein schlanker Overlay-Fork von [`homeassistant-apps/app-cloudflared`](https://github.com/homeassistant-apps/app-cloudflared), aktuell auf App-Basis `7.0.23` mit Cloudflared `2026.11.2`. Details zu den übernommenen Komponenten stehen in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
-## Local EMS (HACS-Integration, Beta)
+## Local EMS (HACS-Integration, Beta 0.5.0b8)
 
-Zusätzlich zu den oben beschriebenen Apps enthält dieses Repository die **Home-Assistant-Integration Local EMS** unter `custom_components/local_ems/`. Der App-Store installiert weiterhin nur die Apps, die Integration wird **separat über HACS** installiert.
+**Local EMS** ist ein lokales, herstellerunabhängiges Home Energy Management
+System (HEMS) für Home Assistant. Es nutzt vorhandene HA-Entitäten und die
+HA-Datenhaltung statt einer zweiten Verbrauchsdatenbank. Es dient der
+Überwachung, Transparenz und Vorbereitung koordinierter Verbraucherregelung.
+Aktuell arbeitet es gegenüber angeschlossenen Geräten ausschließlich lesend:
+keine automatische Lastabschaltung, Ladestromregelung oder Netzschutzfunktion.
 
-**Beta:** Der Rechenkern, das HA-Manifest und die technischen HACS-Prüfungen werden automatisiert validiert; optionale GitHub-Katalog-Metadaten sind noch nicht gesetzt. Ein tatsächlicher HA-Laufzeittest steht noch aus. **Vor produktiven Schaltfunktionen ist ein Funktionstest erforderlich.** Die bisherige Version 0.1 umfasst die lesende 15-Minuten-Spitzenüberwachung.
+### Funktionsumfang
 
-### Geplante Einrichtung
+| Modul | Aktueller Stand |
+|---|---|
+| Viertelstunden-Peak-Monitor | Feste lokale 15-Minuten-Fenster, Netzbezugsenergie, Ist-Durchschnitt, gesicherte Untergrenze, Prognose, Leistungsbudget und Warnung |
+| **Monatsspitze** (0.5.0b8) | Maximum abgeschlossener Netzbezugs-Viertelstunden, native kW-Entität, Monatswechsel, RestoreSensor und Recorder-Rekonstruktion |
+| Geräteverwaltung | Flexible Verbraucher und Wallboxen mit Leistungswerten, Prioritäten und Planungsgrenzen; HA-Config-Entry-Optionen |
+| Netz-/EPS-Sicherheit | Herstellerneutrale Statusquellen, Smartmeter-Heartbeat, Betriebsmodus und Freigabe-/Lastabwurfsignale; keine physischen Schaltbefehle |
+| Energiefluss | Eingebetteter Original-Power-Flow-Card-Plus-Renderer, Energy-Dashboard-/EMS-Quellen und normierte Vorzeichen |
+| Peak-Gauge | Ist-Durchschnitt, separate Endprognose, Warn-/Grenzwerte, Restzeit und Datenqualität |
+
+### Monatsspitze und leistungsabhängige Netzentgelte
+
+Die Entität `sensor.local_ems_monthly_peak_demand` (tatsächliche Entity-ID
+wird von HA vergeben) zeigt den höchsten bestätigten Viertelstundenwert
+des laufenden **lokalen Kalendermonats** in kW:
+
+`P_monat = max(4 × (E_ende - E_beginn))`, Energiezählerstände in kWh.
+
+Nur abgeschlossene Viertelstunden zählen; Momentanleistung und Prognosen
+gehen nicht ein. Der Höchstwert bleibt innerhalb des Monats erhalten.
+Bei Neustarts wird er über HA wiederhergestellt und aus verfügbarer
+Recorder-Historie ergänzt. Am Monatswechsel ist er zunächst unbekannt,
+bis eine gültige neue Viertelstunde vorliegt. Zeitpunkt, Messqualität,
+gültige/fehlende/ausstehende Intervalle und der verfügbare Vormonatswert
+sind Attribute. Fehlende Historie wird als unvollständig ausgewiesen.
+Der Sensor ist eine informative Messgröße, kein Nachweis der offiziellen
+Netzabrechnung.
+
+### Installation und Aktualisierung
 
 1. HACS → benutzerdefinierte Repositories → `https://github.com/riederch/ha-apps` als Typ **Integration** hinzufügen.
-2. Die Integration **Local EMS** installieren und Home Assistant neu starten.
-3. Einstellungen → Geräte & Dienste → Integration hinzufügen → **Local EMS**.
-4. Als Bezugssensor `sensor.kng_p_in` auswählen; 10 kW Grenzwert und 9 kW Warnschwelle sind die Startwerte.
-5. Die erzeugten Sensoren und Warnentitäten in Dashboard/Automationen nutzen. Keine YAML-Konfiguration erforderlich.
+2. **Local EMS** installieren bzw. auf den aktuellen `main`-Stand aktualisieren; HA neu starten.
+3. Bei Neuinstallation: Einstellungen → Geräte & Dienste → Integration hinzufügen → **Local EMS**.
+4. Einen kumulativen, ausschließlich Netzbezug messenden Wh/kWh-Sensor auswählen (z. B. `sensor.kng_p_in`). Standard: Grenzwert 10 kW, Warnung 9 kW.
+5. Native Sensoren und Warnentitäten verwenden. Weitere Geräte, Messquellen und Freigabesignale unter **Konfigurieren** zuordnen.
 
-Dokumentierte Architektur und Einschränkungen: [`docs/local-ems.md`](docs/local-ems.md).
+Bei einem Update bestehender Einträge sind für die neue Monatsspitze weder
+eine Neukonfiguration noch zusätzliche YAML-Helfer nötig.
 
-**Wichtig:** Diese erste Fassung ist kein zugelassener Netzleistungsbegrenzer, sondern eine rein lesende Prognose. Bei unvollständigen Quelldaten werden Berechnungen ausdrücklich als ungültig markiert.
+Optionale Dashboard-Karten über dieselbe JS-Ressource:
+
+```yaml
+type: custom:local-ems-flow-card
+```
+
+```yaml
+type: custom:local-ems-peak-gauge-card
+```
+
+Bei manuell verwalteten Lovelace-Ressourcen die Cache-Version auf
+`/local_ems/local-ems-flow-card.mjs?v=0.5.0b8` aktualisieren.
+
+### Validierung und Betriebsgrenzen
+
+Stand 10.12.2026: Version `0.5.0b8` ist über [PR #53](https://github.com/riederch/ha-apps/pull/53)
+auf `main` gemergt. 65 Python- und 59 Frontend-Tests, ein isolierter
+Laufzeittest mit Home Assistant Core 2026.12.1 und echtem SQLite-Recorder,
+Hassfest/HACS (mit dokumentierten Katalog-Ausnahmen) sowie das Release-Gate
+waren erfolgreich. Der Laufzeittest prüft die tatsächliche Entitätsanlage,
+Rekonstruktion, Heartbeats, Datenlücken, Reload, Prozessneustart und
+Monatswechsel mit künstlichen Zählerdaten.
+
+**Offen:** Abnahme in der tatsächlichen HA-Installation und Vergleich mit
+offiziellen Viertelstundenwerten von Kärnten Netz. Die Beta ist kein
+zugelassener Netzleistungsbegrenzer; aktive Gerätesteuerung bleibt Zukunftsarbeit.
+Der öffentliche HACS-Katalog ist nicht freigegeben.
+
+Weiterführende Dokumentation:
+[Architektur und Monatsspitze](docs/local-ems.md),
+[Geräteverwaltung und Sicherheit](docs/local-ems-devices.md),
+[Energiefluss](docs/local-ems-flow.md),
+[Peak-Gauge](docs/local-ems-peak-gauge.md).
+
+Die folgenden Versionsnotizen dokumentieren die Entwicklung der Integration;
+sie sind keine separate aktuelle Versionsbeschreibung.
 
 ### Local EMS 0.1.0b2 – Anzeige als Integration
 
@@ -243,3 +311,8 @@ Copyright (c) 2023–2026 flixlix. Vollständiger Original-Lizenztext:
 Details zur exakten Version und Anpassung:
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) und
 [Flow-Card-Dokumentation](docs/local-ems-flow.md).
+
+
+## Local EMS 0.5.0b8 – Monatsspitze
+
+Native Leistungsentität `Monthly peak demand` (kW): höchster bestätigter Netzbezugs-Mittelwert abgeschlossener lokaler Viertelstunden im laufenden Monat. Native HA-Zustandswiederherstellung, Recorder-Rekonstruktion, Qualitäts-/Abdeckungsattribute und Monatswechsel; keine Forecasts oder zusätzliche Verbrauchsdatenbank. Details: [Local EMS – Monatsspitze](docs/local-ems.md#monatsspitze-ab-050b8).
