@@ -1,6 +1,6 @@
 # Local EMS: Architektur und Umsetzungsstand
 
-**Aktueller Stand:** 0.5.0b8, `main`, 10.12.2026 ([PR #53](https://github.com/riederch/ha-apps/pull/53)). Beta, ausschließlich lesende Geräteintegration. Die CI einschließlich isoliertem HA-Laufzeittest ist bestanden; produktive Standortabnahme und Abgleich mit den Netzbetreiberwerten sind offen.
+**Entwicklungsstand:** 0.5.0b9 (wirtschaftliches Leistungsziel, [PR #56](https://github.com/riederch/ha-apps/pull/56)), 10.12.2026. Vorherige geprüfte Basis: 0.5.0b8 ([PR #53](https://github.com/riederch/ha-apps/pull/53)). Beta, ausschließlich lesende Geräteintegration. Produktive Standortabnahme und Abgleich mit den Netzbetreiberwerten sind offen.
 
 ## Ziel
 
@@ -11,10 +11,11 @@ Verbrauchsdatenbank** und übernimmt **keine sicherheitskritische Netzregelung**
 
 ### Module und Umsetzungsstand
 
-| Modul | Realisiert in 0.5.0b8 | Weiterentwicklung |
+| Modul | Realisiert bis 0.5.0b9 | Weiterentwicklung |
 |---|---|---|
 | Viertelstunden-Peak-Monitor | Netzbezugsenergie, Ist-Durchschnitt, committed, Prognose, Warnung und Restbudget | Abgleich mit offiziellen Messwerten, Langzeitbetrieb |
 | Monatsspitze | Maximum abgeschlossener Viertelstunden im lokalen Kalendermonat, native HA-Entität, RestoreSensor, Recorder-Recovery, Abdeckung und Vormonatswert | Standortabnahme und Vergleich mit der leistungsabhängigen Netzabrechnung |
+| Wirtschaftliches Leistungsziel | Optionaler Basiswert und exakte beobachtete Monatsspitze; feste Leistungsgrenze bleibt Obergrenze | Separat abgenommene Regler- und Aktorikmodule |
 | Geräteverwaltung | Registry flexibler Verbraucher und Wallboxen über UI; Status und geschätzte Leistung | Koordination von Priorität, Mindestlaufzeit und Überschussreserve |
 | Energiefluss | Herstellerneutrale HA-Leistungsquellen, Vorzeichen-Normierung, eingebetteter Original-PFCP-Renderer | Weitergehende Energiebilanz und Überschussoptimierung |
 | Netz-/EPS-Sicherheit | Beobachtung von Netzzustand, Kontakt, Heartbeat und Modus; fail-closed Freigabe, Lastabwurfanforderung | Separate, validierte Aktorik; keine sicherheitskritische Netzschutzfunktion im EMS-Core |
@@ -121,7 +122,9 @@ keine eigene dauerhafte Roh-Verbrauchshistorie. Die Monatsspitze beobachtet
 beide Ereignistypen separat, hält einen begrenzten Intervallpuffer und
 speichert lediglich das abgeleitete Aggregat über HA.
 
-## Installation über HACS
+## Installation über HACS (ältere HA-Versionen)
+
+**HA 2026.11+:** Der neue Marketplace verlangt eine eigenständige Quelle ohne HA-OS-Apps. Die Auslagerung ist unter [Issue #39](https://github.com/riederch/ha-apps/issues/39) dokumentiert. Bestehende Config-Entries und Dateien bleiben erhalten, bis der Quellenwechsel geprüft ist.
 
 Die Integration befindet sich im Repository `riederch/ha-apps` auf `main`
 und wird als benutzerdefinierte HACS-Integration installiert. Die

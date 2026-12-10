@@ -64,7 +64,7 @@ Die Vaultwarden-App basiert auf [`hassio-addons/app-vaultwarden`](https://github
 
 Cloudflared Origin Auth ist ein schlanker Overlay-Fork von [`homeassistant-apps/app-cloudflared`](https://github.com/homeassistant-apps/app-cloudflared), aktuell auf App-Basis `7.0.23` mit Cloudflared `2026.11.2`. Details zu den übernommenen Komponenten stehen in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
-## Local EMS (HACS-Integration, Beta 0.5.0b8)
+## Local EMS (benutzerdefinierte Integration, Beta 0.5.0b9)
 
 **Local EMS** ist ein lokales, herstellerunabhängiges Home Energy Management
 System (HEMS) für Home Assistant. Es nutzt vorhandene HA-Entitäten und die
@@ -79,6 +79,7 @@ keine automatische Lastabschaltung, Ladestromregelung oder Netzschutzfunktion.
 |---|---|
 | Viertelstunden-Peak-Monitor | Feste lokale 15-Minuten-Fenster, Netzbezugsenergie, Ist-Durchschnitt, gesicherte Untergrenze, Prognose, Leistungsbudget und Warnung |
 | **Monatsspitze** (0.5.0b8) | Maximum abgeschlossener Netzbezugs-Viertelstunden, native kW-Entität, Monatswechsel, RestoreSensor und Recorder-Rekonstruktion |
+| Wirtschaftliches Leistungsziel (0.5.0b9) | Optionale Empfehlung aus Basiswert und exakter beobachteter Monatsspitze, gekappt durch die feste Leistungsgrenze; keine Aktorik |
 | Geräteverwaltung | Flexible Verbraucher und Wallboxen mit Leistungswerten, Prioritäten und Planungsgrenzen; HA-Config-Entry-Optionen |
 | Netz-/EPS-Sicherheit | Herstellerneutrale Statusquellen, Smartmeter-Heartbeat, Betriebsmodus und Freigabe-/Lastabwurfsignale; keine physischen Schaltbefehle |
 | Energiefluss | Eingebetteter Original-Power-Flow-Card-Plus-Renderer, Energy-Dashboard-/EMS-Quellen und normierte Vorzeichen |
@@ -104,6 +105,8 @@ Netzabrechnung.
 
 ### Installation und Aktualisierung
 
+**HA 2026.11+:** Der integrierte Marketplace akzeptiert keine gemischten HA-OS-App-Repositories. Die Auslagerung wird in [Issue #39](https://github.com/riederch/ha-apps/issues/39) bearbeitet; bestehende Local-EMS-Installationen nicht deinstallieren. Bis zur Freigabe der eigenständigen Quelle gilt die folgende bisherige HACS-Installation nur für ältere HA-Versionen bzw. den vorhandenen Entwicklungsstand.
+
 1. HACS → benutzerdefinierte Repositories → `https://github.com/riederch/ha-apps` als Typ **Integration** hinzufügen.
 2. **Local EMS** installieren bzw. auf den aktuellen `main`-Stand aktualisieren; HA neu starten.
 3. Bei Neuinstallation: Einstellungen → Geräte & Dienste → Integration hinzufügen → **Local EMS**.
@@ -124,7 +127,7 @@ type: custom:local-ems-peak-gauge-card
 ```
 
 Bei manuell verwalteten Lovelace-Ressourcen die Cache-Version auf
-`/local_ems/local-ems-flow-card.mjs?v=0.5.0b8` aktualisieren.
+`/local_ems/local-ems-flow-card.mjs?v=0.5.0b9` aktualisieren.
 
 ### Validierung und Betriebsgrenzen
 
