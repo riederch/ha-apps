@@ -2,12 +2,13 @@
 
 Local, vendor-neutral Home Energy Management System for Home Assistant. Monitor quarter-hour grid import demand, monthly peak demand, energy flows and flexible devices without a separate consumption database.
 
-**Status:** 0.5.0b8 beta; read-only device integration. This is the prepared standalone Marketplace migration candidate, not an announced release. Original source: [riederch/ha-apps @ c1b8d9ee58d8](https://github.com/riederch/ha-apps/tree/c1b8d9ee58d83ec251cfc3730057ae3a3d6adad7).
+**Status:** 0.5.0b9 beta; read-only device integration. This is the prepared standalone Marketplace migration candidate, not an announced release. Original source: [riederch/ha-apps @ dfb18e7c8a48](https://github.com/riederch/ha-apps/tree/dfb18e7c8a487aa0b668a44e7c5d7cfec3cd244e).
 
 ## Features
 
 - 15-minute actual, committed and forecast import demand; remaining energy and average power budget.
 - Native monthly peak demand sensor with Recorder recovery, RestoreSensor checkpoint and data-quality coverage.
+- Opt-in economic demand target from exact observed monthly peaks, capped by the configured fixed demand limit (advisory only).
 - Energy-flow and peak gauge Lovelace cards, local frontend assets.
 - Registry of flexible consumers and wallboxes, grid/EPS safety observations and fail-closed control permission. No real device control in this version.
 

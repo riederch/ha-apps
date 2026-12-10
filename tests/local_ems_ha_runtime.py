@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 from datetime import datetime, timedelta
 import logging
+import json
+import os
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -57,8 +59,9 @@ def matches(value, valid, missing):
 async def run(config_dir: str, stage: str) -> None:
     assert HA_VERSION == "2026.12.1", HA_VERSION
     assert stage in {"seed", "restore"}
+    legacy_upgrade = os.environ.get("EMS_LEGACY_UPGRADE") == "1"
     sys.path.insert(0, config_dir)
-    from custom_components.local_ems import monthly_sensor
+    from custom_components.local_ems import monthly_sensor, coordinator
     from custom_components.local_ems.peak import month_start_utc
 
     # Use completed historical local months so no sample has a future timestamp
@@ -73,9 +76,10 @@ async def run(config_dir: str, stage: str) -> None:
     else:
         start = datetime.fromisoformat(anchor.read_text(encoding="utf-8"))
     clock = {"now": start + (2 if stage == "seed" else 5) * QUARTER}
-    # Only the custom monthly sensor's clock is injected. Home Assistant,
-    # Recorder, events, entity registry and RestoreSensor use their real APIs.
+    # Inject only the Local EMS module clocks. Home Assistant, Recorder,
+    # events, options flow, entity registry and RestoreSensor use real APIs.
     monthly_sensor.dt_util = SimpleNamespace(utcnow=lambda: clock["now"])
+    coordinator.dt_util = SimpleNamespace(utcnow=lambda: clock["now"])
 
     hass = HomeAssistant(config_dir)
     loader.async_setup(hass)
@@ -107,6 +111,23 @@ async def run(config_dir: str, stage: str) -> None:
         assert found, "Monthly peak entity was not registered"
         return found
 
+    def target_entity(entry):
+        found = er.async_get(hass).async_get_entity_id(
+            "sensor", DOMAIN, f"{entry.entry_id}_economic_target_kw"
+        )
+        assert found, "Economic demand target was not registered"
+        return found
+
+    def target_matches(value, reason):
+        def predicate(state):
+            try:
+                return (float(state.state) == value
+                        and state.attributes["reason"] == reason
+                        and state.attributes["control_mode"] == "advisory_only")
+            except (ValueError, KeyError):
+                return False
+        return predicate
+
     try:
         assert await bootstrap.async_from_config_dict(config, hass) is hass
         await hass.async_start()
@@ -122,8 +143,8 @@ async def run(config_dir: str, stage: str) -> None:
             )
             result = await hass.config_entries.flow.async_configure(
                 result["flow_id"],
-                {"source": SOURCE, "limit_kw": 10.0,
-                 "warning_kw": 9.0, "stale_seconds": 180},
+                {"source": SOURCE, "limit_kw": 25.0,
+                 "warning_kw": 20.0, "stale_seconds": 180},
             )
             assert result["type"] == "create_entry", result["type"]
             entry = result["result"]
@@ -136,10 +157,32 @@ async def run(config_dir: str, stage: str) -> None:
             assert state.attributes["peak_quarter_start"] == start.isoformat()
             assert state.attributes["coverage"] == "complete"
 
+            tid = target_entity(entry)
+            await wait_for(hass, tid,
+                           lambda s: s.state == "unknown" and s.attributes.get("reason") == "disabled",
+                           "Economic target disabled by default")
+            options = await hass.config_entries.options.async_init(entry.entry_id)
+            assert options["type"] == "menu"
+            options = await hass.config_entries.options.async_configure(
+                options["flow_id"], {"next_step_id": "economic_target"}
+            )
+            assert options["type"] == "form" and options["step_id"] == "economic_target"
+            options = await hass.config_entries.options.async_configure(
+                options["flow_id"], {"economic_target_enabled": True, "economic_base_kw": 3.0}
+            )
+            assert options["type"] == "create_entry"
+            await wait_for(hass, tid, target_matches(11.2, "observed_peak"),
+                           "Economic target reuses exact completed peak")
+            assert entry.options["limit_kw"] == 25.0 and entry.options["warning_kw"] == 20.0
+
             await record(start + 2 * QUARTER + timedelta(minutes=1), 105)
             await wait_for(hass, eid, matches(11.2, 2, 0), "Partial quarter ignored")
+            await wait_for(hass, tid, target_matches(11.2, "observed_peak"),
+                           "Partial quarter cannot increase economic target")
             await record(start + 3 * QUARTER, 107.8)
             await wait_for(hass, eid, matches(16, 3, 0), "New completed-quarter maximum")
+            await wait_for(hass, tid, target_matches(16, "observed_peak"),
+                           "New completed peak raises economic target")
 
             # An unchanged HA state emits state_reported, not state_changed.
             await record(start + 4 * QUARTER, 107.8)
@@ -148,15 +191,17 @@ async def run(config_dir: str, stage: str) -> None:
             await record(start + 5 * QUARTER, 108.8)
             state = await wait_for(hass, eid, matches(16, 4, 1), "Invalid quarter rejected")
             assert state.attributes["coverage"] == "partial"
+            await wait_for(hass, tid, target_matches(16, "observed_peak_incomplete_coverage"),
+                           "Known exact peak remains a lower bound with missing interval")
 
             assert await hass.config_entries.async_reload(entry.entry_id)
-            assert entity_id(entry) == eid
+            assert entity_id(entry) == eid and target_entity(entry) == tid
             state = await wait_for(hass, eid, matches(16, 4, 1), "Config-entry reload")
+            await wait_for(hass, tid, target_matches(16, "observed_peak_incomplete_coverage"),
+                           "Economic target preserved on reload")
             assert state.attributes["checkpoint"]["cursor"] == (start + 5 * QUARTER).isoformat()
-            registry = er.async_get(hass)
             entities = sorted((item.entity_id, item.unique_id) for item in
-                              er.async_entries_for_config_entry(registry, entry.entry_id))
-            import json
+                              er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id))
             (Path(config_dir) / "fixture-identity.json").write_text(json.dumps({
                 "entry_id": entry.entry_id, "data": dict(entry.data),
                 "options": dict(entry.options), "entities": entities,
@@ -169,18 +214,37 @@ async def run(config_dir: str, stage: str) -> None:
             assert len(entries) == 1
             entry = entries[0]
             eid = entity_id(entry)
-            import json
+            tid = target_entity(entry)
             identity = json.loads((Path(config_dir) / "fixture-identity.json").read_text(encoding="utf-8"))
             assert entry.entry_id == identity["entry_id"]
             assert dict(entry.data) == identity["data"] and dict(entry.options) == identity["options"]
             assert eid == identity["monthly_entity"]
             entities = sorted([item.entity_id, item.unique_id] for item in
                               er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id))
-            assert entities == identity["entities"], (entities, identity["entities"])
+            expected = identity["entities"]
+            if legacy_upgrade:
+                expected = sorted(expected + [[tid, f"{entry.entry_id}_economic_target_kw"]])
+                await wait_for(hass, tid,
+                               lambda s: s.state == "unknown" and s.attributes.get("reason") == "disabled",
+                               "New advisory sensor disabled after b8 upgrade")
+            assert entities == expected, (entities, expected)
             print("PASS: existing entry, options, entity and unique IDs preserved", flush=True)
             state = await wait_for(hass, eid, matches(16, 4, 1), "New HA process restored peak")
             assert state.attributes["coverage"] == "partial"
             assert state.attributes["peak_quarter_start"] == (start + 2 * QUARTER).isoformat()
+            if legacy_upgrade:
+                options = await hass.config_entries.options.async_init(entry.entry_id)
+                assert options["type"] == "menu"
+                options = await hass.config_entries.options.async_configure(
+                    options["flow_id"], {"next_step_id": "economic_target"}
+                )
+                assert options["type"] == "form" and options["step_id"] == "economic_target"
+                options = await hass.config_entries.options.async_configure(
+                    options["flow_id"], {"economic_target_enabled": True, "economic_base_kw": 3.0}
+                )
+                assert options["type"] == "create_entry"
+            await wait_for(hass, tid, target_matches(16, "observed_peak_incomplete_coverage"),
+                           "Economic target reconstructed in fresh HA process")
 
             await record(start + 5 * QUARTER, 108.8)
             await record(start + 6 * QUARTER, 113.8)
@@ -198,9 +262,15 @@ async def run(config_dir: str, stage: str) -> None:
                 "Monthly reset",
             )
             assert state.attributes["previous_month"]["peak_kw"] == 20
+            await wait_for(hass, tid,
+                           lambda s: s.state == "3.0" and s.attributes.get("reason") in
+                           ("no_completed_peak", "month_or_source_unavailable"),
+                           "New month resets economic target to base")
             await record(next_month + QUARTER, 201)
             state = await wait_for(hass, eid, matches(4, 1, 0), "First new-month quarter")
             assert state.attributes["previous_month"]["peak_kw"] == 20
+            await wait_for(hass, tid, target_matches(4, "observed_peak"),
+                           "New month exact quarter raises target")
             print("RESTORE PASSED: actual HA process restart, continuation and month rollover",
                   flush=True)
     finally:

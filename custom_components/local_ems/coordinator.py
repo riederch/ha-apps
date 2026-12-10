@@ -18,6 +18,9 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_ECONOMIC_TARGET_ENABLED,
+    CONF_ECONOMIC_BASE_KW,
+    DEFAULT_ECONOMIC_BASE_KW,
     CONF_LIMIT_KW,
     CONF_SOURCE,
     CONF_STALE_SECONDS,
@@ -36,6 +39,7 @@ from .const import (
     MODE_ENTITY,
 )
 from .devices import catalog_snapshot
+from .demand_target import economic_demand_target
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -53,6 +57,8 @@ class LocalEMSCoordinator(DataUpdateCoordinator[dict]):
         self._source_ok = False
         self._unsubs: list = []
         self.data = {"valid": False, "quality": "starting"}
+        # Derived monthly aggregate only; no extra raw samples or database.
+        self.monthly_snapshot: dict = {}
         self._grid_good_since: datetime | None = None
         self._grid_watch_signature: tuple[str, ...] = ()
         self._grid_watch_unsub = None
@@ -131,6 +137,14 @@ class LocalEMSCoordinator(DataUpdateCoordinator[dict]):
             self._grid_good_since,
         )
         catalog.update(asdict(safety))
+        options = self.entry.options
+        catalog["economic_target"] = asdict(economic_demand_target(
+            enabled=options.get(CONF_ECONOMIC_TARGET_ENABLED, False),
+            base_kw=options.get(CONF_ECONOMIC_BASE_KW, DEFAULT_ECONOMIC_BASE_KW),
+            ceiling_kw=options.get(CONF_LIMIT_KW, DEFAULT_LIMIT_KW),
+            monthly=self.monthly_snapshot, now=now,
+            timezone_name=self.hass.config.time_zone, source_entity=self.source,
+        ))
         quarter = quarter_start_utc(now, self.hass.config.time_zone)
         if self._quarter != quarter:
             self.async_set_updated_data({**catalog, "valid": False, "quality": "quarter_rollover"})

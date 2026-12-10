@@ -42,6 +42,7 @@ async def async_setup_entry(
         [
             LocalEMSEnergyFlowSource(coordinator, entry),
             LocalEMSMonthlyPeak(coordinator, entry),
+            LocalEMSEconomicTarget(coordinator, entry),
             *(LocalEMSGridSafetySensor(coordinator, entry, key, name, unit)
               for key, name, unit in (
                   ("grid_state", "Grid safety state", None),
@@ -55,6 +56,37 @@ async def async_setup_entry(
               for key, label, unit in CATALOG_SENSORS),
         ]
     )
+
+
+class LocalEMSEconomicTarget(CoordinatorEntity[LocalEMSCoordinator], SensorEntity):
+    """Optional economic target in kW; not a device-control permission."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Economic demand target"
+    _attr_should_poll = False
+    _attr_device_class = SensorDeviceClass.POWER
+    _attr_native_unit_of_measurement = UnitOfPower.KILO_WATT
+
+    def __init__(self, coordinator: LocalEMSCoordinator, entry: ConfigEntry):
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{entry.entry_id}_economic_target_kw"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, entry.entry_id)}, name="Local EMS",
+            manufacturer="Local EMS", model="Peak Monitor 0.1",
+        )
+
+    @property
+    def native_value(self) -> float | None:
+        return self.coordinator.data.get("economic_target", {}).get("target_kw")
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        return {
+            **{key: value for key, value in
+               self.coordinator.data.get("economic_target", {}).items()
+               if key != "target_kw"},
+            "control_mode": "advisory_only",
+        }
 
 
 class LocalEMSSensor(CoordinatorEntity[LocalEMSCoordinator], SensorEntity):
