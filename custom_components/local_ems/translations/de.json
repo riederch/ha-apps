@@ -46,7 +46,8 @@
           "add_wallbox": "Wallbox hinzufügen",
           "edit_wallbox": "Wallbox bearbeiten",
           "remove_wallbox": "Wallbox entfernen",
-          "grid_safety": "Netz-/EPS-Sicherheit und Betriebsmodus"
+          "grid_safety": "Netz-/EPS-Sicherheit und Betriebsmodus",
+          "economic_target": "Wirtschaftliches Leistungsziel"
         }
       },
       "peak_settings": {
@@ -181,6 +182,14 @@
           "operating_mode_entity": "Wechselrichter-Betriebsmodus (optional)",
           "mode_allowed_values": "Erlaubte Betriebsmodi (kommagetrennt)",
           "grid_recovery_seconds": "Stabilisierung nach Netzwiederkehr (Sekunden)"
+        }
+      },
+      "economic_target": {
+        "title": "Wirtschaftliches Leistungsziel",
+        "description": "Optionale, rein lesende Empfehlung: berücksichtigt die bestätigte exakte Monatsspitze, begrenzt durch die feste Leistungsgrenze. Bei fehlenden oder geschätzten Daten gilt der Basiswert. Keine Gerätesteuerung.",
+        "data": {
+          "economic_target_enabled": "Wirtschaftliches Leistungsziel berechnen",
+          "economic_base_kw": "Wirtschaftlicher Basiswert (kW)"
         }
       }
     },

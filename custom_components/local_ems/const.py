@@ -6,6 +6,10 @@ CONF_SOURCE = "source"
 CONF_LIMIT_KW = "limit_kw"
 CONF_WARNING_KW = "warning_kw"
 CONF_STALE_SECONDS = "stale_seconds"
+# Optional read-only economic target; the fixed demand limit is unchanged.
+CONF_ECONOMIC_TARGET_ENABLED = "economic_target_enabled"
+CONF_ECONOMIC_BASE_KW = "economic_base_kw"
+DEFAULT_ECONOMIC_BASE_KW = 3.0
 
 DEFAULT_SOURCE = "sensor.kng_p_in"
 DEFAULT_LIMIT_KW = 10.0
