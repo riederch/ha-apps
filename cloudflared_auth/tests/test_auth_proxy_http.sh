@@ -101,7 +101,7 @@ assert_status 401 -u 'alice:wrong' "http://127.0.0.1:$basic_port/"
 assert_status 200 -u 'alice:correct' "http://127.0.0.1:$basic_port/"
 assert_status 401 "http://127.0.0.1:$bearer_port/"
 assert_status 401 -H 'Authorization: Bearer TEST-CI-TOKEN' "http://127.0.0.1:$bearer_port/"
-assert_status 401 -H 'Authorization: bearer test-ci-token' "http://127.0.0.1:$bearer_port/"
+assert_status 200 -H 'Authorization: bearer test-ci-token' "http://127.0.0.1:$bearer_port/"
 assert_status 401 -H 'Authorization: Bearer wrong' "http://127.0.0.1:$bearer_port/"
 assert_status 200 -H 'Authorization: Bearer test-ci-token' "http://127.0.0.1:$bearer_port/"
 

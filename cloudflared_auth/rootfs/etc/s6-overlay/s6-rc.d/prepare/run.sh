@@ -153,8 +153,10 @@ appendAuthProxyServer() {
     local verify=on
     local expected_regex
     # Nginx literal map keys are case-insensitive; authorization tokens are not.
-    expected_regex="${expected_authorization//./[.]}"
+    expected_regex="${expected_authorization#* }"
+    expected_regex="${expected_regex//./[.]}"
     expected_regex="${expected_regex//+/[+]}"
+    expected_regex="(?i:${expected_authorization%% *}) ${expected_regex}"
     [[ "$tls_skip" != true ]] || verify=off
     local tls_directives=""
     if [[ "$service" == https://* ]]; then

@@ -99,22 +99,38 @@ printf '%s\n' '}' >>"$AUTH_PROXY_CONFIG"
 sed -i "s|pid /tmp/nginx-origin-auth.pid;|pid $TEST_DIR/nginx.pid;|" "$AUTH_PROXY_CONFIG"
 nginx -t -c "$AUTH_PROXY_CONFIG"
 nginx -c "$AUTH_PROXY_CONFIG"
+# Verify the fixture certificate independently; readiness probes only test the
+# local socket (actual CA and hostname enforcement is tested through Nginx).
+openssl verify -CAfile "$TEST_DIR/ca.pem" -verify_hostname origin.example.test "$TEST_DIR/origin.pem"
 ready=0
-for i in {1..30}; do
-    if curl --silent --fail --cacert "$TEST_DIR/ca.pem" \
-        --resolve origin.example.test:29982:127.0.0.1 \
-        --noproxy '*' https://origin.example.test:29982/ >/dev/null; then ready=1; break; fi
+for i in {1..60}; do
+    if curl --silent --fail --insecure --connect-timeout 1 --max-time 2 \
+        --noproxy '*' https://127.0.0.1:29982/ >/dev/null; then ready=1; break; fi
     sleep .1
 done
-test "$ready" = 1
+if [[ "$ready" != 1 ]]; then
+    curl --show-error --verbose --insecure --noproxy '*' --max-time 3 https://127.0.0.1:29982/ || true
+    echo "Fixture HTTPS origin not ready" >&2
+    exit 1
+fi
 status() { curl --noproxy '*' --silent --show-error --max-time 5 -o /dev/null -w '%{http_code}' "$@"; }
+assert_status() {
+    local expected="$1" actual
+    shift
+    actual="$(status "$@")"
+    if [[ "$expected" != "$actual" ]]; then
+        printf 'Expected HTTP %s, received %s\n' "$expected" "$actual" >&2
+        exit 1
+    fi
+    printf 'HTTP %s: OK\n' "$actual"
+}
 header='Authorization: Bearer Correct.Case+Token'
-test "$(status http://127.0.0.1:29983/)" = 401
-test "$(status -H 'Authorization: Bearer correct.case+token' http://127.0.0.1:29983/)" = 401
-test "$(status -H 'Authorization: Bearer CorrectXCaseToken' http://127.0.0.1:29983/)" = 401
-test "$(status -H "$header" http://127.0.0.1:29983/)" = 200
-test "$(status -H "$header" http://127.0.0.1:29984/)" = 502
-test "$(status -H "$header" http://127.0.0.1:29985/)" = 502
-test "$(status -H "$header" http://127.0.0.1:29986/)" = 200
+assert_status 401 http://127.0.0.1:29983/
+assert_status 401 -H 'Authorization: Bearer correct.case+token' http://127.0.0.1:29983/
+assert_status 401 -H 'Authorization: Bearer CorrectXCaseToken' http://127.0.0.1:29983/
+assert_status 200 -H "$header" http://127.0.0.1:29983/
+assert_status 502 -H "$header" http://127.0.0.1:29984/
+assert_status 502 -H "$header" http://127.0.0.1:29985/
+assert_status 200 -H "$header" http://127.0.0.1:29986/
 test "$(curl --noproxy '*' --silent --fail -H "$header" http://127.0.0.1:29983/)" = 'received-authorization:'
 echo 'PASS: trusted CA/name, wrong name, untrusted CA, explicit exception, exact auth, private config and direct ingress policy'
