@@ -2,9 +2,7 @@
 name: Cloudflared Origin Auth
 version: "7.0.23-rch1"
 slug: cloudflared_auth
-description: >-
-  Cloudflare Tunnel for Home Assistant with Basic or Bearer access protection
-  for additional hosts
+description: Cloudflare Tunnel with optional Basic or Bearer authentication for locally managed additional hosts.
 url: "https://github.com/riederch/ha-apps/tree/main/cloudflared_auth"
 startup: services
 init: false

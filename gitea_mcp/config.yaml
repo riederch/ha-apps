@@ -1,7 +1,7 @@
 name: Gitea MCP
 version: "1.13.0-rch1"
 slug: gitea_mcp
-description: Thin Home Assistant wrapper for the official Gitea MCP server with per-request bearer-token forwarding
+description: Gitea MCP server with Streamable HTTP, structured file access, binary uploads and optional read-only mode.
 url: https://github.com/riederch/ha-apps/tree/main/gitea_mcp
 arch:
   - aarch64

@@ -1,5 +1,15 @@
 # Migrationen
 
+## 2026-12-10 – Gitea Runner `5.4.1-rch2` → `6.2.0-rch1` (blocked pending workflow migration)
+
+- Candidate `docker.io/gitea/runner:6.2.0`. Runner 6 requires Gitea >= 1.26.2 and removes `builtin:checkout`.
+- Before merge or rollout: inventory every assigned workflow, migrate `builtin:checkout` to a reviewed, pinned checkout action, validate on the intended job environment and verify permissions. No external repository workflow is changed by this PR.
+- Keep `/data/.runner`, `/data/.ha-runner-instance`, labels, clean-env allowlist and unprivileged host mode. Finish jobs and back up before restart. Require both builds, CLI flags and environment regression test; then validate a trusted live checkout job and absence of HA tokens.
+- Rollback: `5.4.1-rch2` with original registration; ensure migrated workflows remain compatible or restore reviewed previous revisions.
+
+Sources: https://docs.gitea.com/runner/ and https://hub.docker.com/r/gitea/runner/tags
+
+
 ## 2026-12-10 – Gitea Runner `5.4.1-rch1` → `5.4.1-rch2` (Node.js bridge)
 
 - Retain the 5.4.1 runtime and built-in checkout; add Alpine Node.js 24 for pinned checkout v5.1.0. No new HA permissions or persistent state changes.
@@ -46,15 +56,6 @@ Source: https://hub.docker.com/r/gitea/gitea-mcp-server/tags
 **Rollback:** App `1.8.0-rch3` erneut installieren und MCP-Clients neu verbinden. Eine lokale Datenmigration der MCP-App ist nicht nötig.
 
 
-
-## 2026-12-10 – Gitea Runner `5.4.1-rch2` → `6.2.0-rch1` (blocked pending workflow migration)
-
-- Candidate `docker.io/gitea/runner:6.2.0`. Runner 6 requires Gitea >= 1.26.2 and removes `builtin:checkout`.
-- Before merge or rollout: inventory every assigned workflow, migrate `builtin:checkout` to a reviewed, pinned checkout action, validate on the intended job environment and verify permissions. No external repository workflow is changed by this PR.
-- Keep `/data/.runner`, `/data/.ha-runner-instance`, labels, clean-env allowlist and unprivileged host mode. Finish jobs and back up before restart. Require both builds, CLI flags and environment regression test; then validate a trusted live checkout job and absence of HA tokens.
-- Rollback: `5.4.1-rch2` with original registration; ensure migrated workflows remain compatible or restore reviewed previous revisions.
-
-Sources: https://docs.gitea.com/runner/ and https://hub.docker.com/r/gitea/runner/tags
 
 ## 2026-11-11 – Gitea Runner `5.0.0-rch3` → `5.4.1-rch1`
 
