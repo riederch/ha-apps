@@ -134,6 +134,7 @@ cat >"$root/runner/options.json" <<EOF
 {"gitea_instance_url":"$base","registration_token":"$registration","runner_name":"synthetic-checkout","labels":["ha-runner:host"]}
 EOF
 chmod 600 "$root/runner/options.json"
+sudo -n chown -R 0:0 "$root/runner"
 # Exercise the exact HA app entrypoint, including token-file registration and
 # clean-env.sh. Dummy HA variables must not survive into the job.
 docker run -d --name "$runner" --network "$network" --cap-drop ALL \
@@ -141,8 +142,8 @@ docker run -d --name "$runner" --network "$network" --cap-drop ALL \
   -e SUPERVISOR_TOKEN=synthetic-must-not-leak -e HASSIO_TOKEN=synthetic-must-not-leak \
   --mount "type=bind,src=$root/runner,dst=/data" "$image" >/dev/null
 
-mkdir -p "$root/state/git/consumer/.gitea/workflows"
-cat >"$root/state/git/consumer/.gitea/workflows/checkout.yml" <<'YAML'
+mkdir -p "$root/consumer/.gitea/workflows"
+cat >"$root/consumer/.gitea/workflows/checkout.yml" <<'YAML'
 name: Checkout runtime compatibility
 on:
   push:
@@ -219,7 +220,8 @@ jobs:
           test "$(cat fixture.txt)" = synthetic-only
           echo 'PASS: existing built-in checkout'
 YAML
-printf '%s\n' synthetic-only >"$root/state/git/consumer/fixture.txt"
+printf '%s\n' synthetic-only >"$root/consumer/fixture.txt"
+sudo -n cp -a "$root/consumer" "$root/state/git/consumer"
 sudo -n chown -R 1000:1000 "$root/state/git/consumer"
 docker exec "$server" sh -ec '
   cd /data/git/consumer
