@@ -64,6 +64,7 @@ class LocalEMSMonthlyPeak(RestoreSensor):
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
+        self.async_on_remove(self._clear_advisory_snapshot)
         previous = await self.async_get_last_state()
         now = dt_util.utcnow()
         self._tracker = MonthlyPeakTracker(
@@ -115,6 +116,9 @@ class LocalEMSMonthlyPeak(RestoreSensor):
             self._tracker.advance(dt_util.utcnow())
             self._publish()
 
+    def _clear_advisory_snapshot(self) -> None:
+        self.coordinator.monthly_snapshot = {}
+
     def _publish(self) -> None:
         if self._tracker is None:
             return
@@ -123,6 +127,7 @@ class LocalEMSMonthlyPeak(RestoreSensor):
             snapshot["coverage"] = "reconstructing"
         if snapshot != self._snapshot:
             self._snapshot = snapshot
+            self.coordinator.monthly_snapshot = snapshot
             self.async_write_ha_state()
 
     async def _recover_history(self, cutoff: datetime) -> None:

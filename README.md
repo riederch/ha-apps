@@ -321,3 +321,8 @@ Details zur exakten Version und Anpassung:
 ## Local EMS 0.5.0b8 – Monatsspitze
 
 Native Leistungsentität `Monthly peak demand` (kW): höchster bestätigter Netzbezugs-Mittelwert abgeschlossener lokaler Viertelstunden im laufenden Monat. Native HA-Zustandswiederherstellung, Recorder-Rekonstruktion, Qualitäts-/Abdeckungsattribute und Monatswechsel; keine Forecasts oder zusätzliche Verbrauchsdatenbank. Details: [Local EMS – Monatsspitze](docs/local-ems.md#monatsspitze-ab-050b8).
+
+
+## Local EMS 0.5.0b9 – wirtschaftliches Leistungsziel
+
+Optionale, standardmäßig deaktivierte Empfehlung auf Basis bestätigter exakter Monatsspitzen, begrenzt durch die bestehende feste Leistungsgrenze. Einrichtung unter Konfigurieren → Wirtschaftliches Leistungsziel. Keine tatsächliche Verbraucher- oder Batteriesteuerung. [Berechnung und Grenzen](docs/local-ems.md#wirtschaftliches-leistungsziel-050b9-kandidat).
