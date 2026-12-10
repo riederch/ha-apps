@@ -159,3 +159,28 @@ Migration von Gitea-Daten erforderlich.
 - Rollback: reinstall `1.11.0-rch1` and reconnect clients.
 
 Source: https://hub.docker.com/r/gitea/gitea-mcp-server/tags
+
+
+## MCP-Client-Kompatibilität ab Upstream 1.12 / 1.13
+
+Die Upstream-Versionen 1.12 und 1.13 haben Repository-, Branch-, Commit-, Tag- und Release-Operationen zu Werkzeugen mit einem `method`-Parameter zusammengeführt. Die früheren Werkzeugnamen sind nicht mehr als einzelne MCP-Tools registriert; die DeprecatedAliases im Upstream gelten für die CLI-`--tools`-Allowlist und nicht als Zusage, dass alte JSON-RPC-`tools/call`-Namen weiterhin funktionieren. Bei einer alten Client-Toolliste kann deshalb `unknown tool "list_branches"` auftreten, obwohl der Server erreichbar ist und z.B. `search_repos` oder `get_file_contents` funktionieren.
+
+| Früherer Aufruf | Aktueller Toolname | method |
+|---|---|---|
+| list_my_repos | repo_read | list_my_repos |
+| list_org_repos | repo_read | list_org_repos |
+| list_branches | branch_read | list |
+| list_commits | commit_read | list |
+| get_commit | commit_read | get |
+| list_releases | release_read | list |
+| get_latest_release | release_read | get_latest |
+| list_tags | tag_read | list |
+| create_branch | branch_write | create |
+| create_release | release_write | create |
+| create_tag | tag_write | create |
+
+**Abnahme nach Aktualisierung:** MCP-Client-Verbindung bzw. Werkzeugliste aktualisieren, eine neue Session öffnen und `get_gitea_mcp_server_version` sowie die aktuelle `tools/list` prüfen. Anschließend die lesenden Aufrufe `repo_read` (method `list_my_repos`) und `branch_read` (method `list`, owner und repo) mit der tatsächlich angemeldeten Identität testen. Bei Read-only-Konfiguration müssen Schreibwerkzeuge weiterhin fehlen. Keine Tokens, privaten Repository-Namen oder Daten in öffentlichen Fehlerberichten veröffentlichen.
+
+Solange der Client nur veraltete Einzelwerkzeuge anbietet, kann eine gezielte `search_repos`-Suche und `get_dir_contents`/`get_file_contents` als eingeschränkter Lesefallback dienen; dies ersetzt keine vollständige Repo-/Branch-Inventur. Kein Downgrade, keine neue Kompatibilitäts-Bridge und keine erweiterten Token-Rechte allein aufgrund eines veralteten Client-Schemas. Falls der Fehler mit einer frischen `tools/list` weiterhin auftritt, die vom Client registrierte Tool-Liste mit der laufenden Serverliste vergleichen.
+
+Upstream-Nachweise: [Gitea MCP 1.13.0, Available Tools](https://pkg.go.dev/gitea.com/gitea/gitea-mcp@v1.13.0), [DeprecatedAliases 1.13.0](https://pkg.go.dev/gitea.com/gitea/gitea-mcp@v1.13.0/internal/tool#DeprecatedAliases), [DeprecatedAliases 1.12.0](https://pkg.go.dev/gitea.com/gitea/gitea-mcp@v1.12.0/internal/tool#DeprecatedAliases).
