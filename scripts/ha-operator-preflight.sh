@@ -37,6 +37,10 @@ cloud_summary() {
       def policy($p): {skip_verify:(.[$p+"origin_tls_skip_verify"] | if . == null or type == "boolean" then . else "invalid" end), name_configured:(.[$p+"origin_tls_server_name"] | present), ca_configured:(.[$p+"origin_tls_ca"] | present)};
       def auth: if (.bearer_token | present) then (if (.basic_auth_username | present) or (.basic_auth_password | present) then "conflict" else "bearer" end) elif (.basic_auth_username | present) and (.basic_auth_password | present) then "basic" elif (.basic_auth_username | present) or (.basic_auth_password | present) then "incomplete_basic" else "none" end;
       if length != 1 or .[0].result != "ok" or (.[0].data.options | type) != "object" then error("invalid app info") else .[0].data.options end
+      # Supervisor deliberately returns {} for another app's options when
+      # the caller lacks permission. Never interpret redaction as local mode.
+      | if length == 0 then error("empty or redacted options") else . end
+      | if (.tunnel_token != null and (.tunnel_token | type) != "string") then error("invalid tunnel token type") else . end
       | if (.additional_hosts != null and (.additional_hosts | type) != "array") or any((.additional_hosts // [])[]; type != "object") then error("invalid routes") else . end
       | {slug:$slug,status:"ok",mode:(if (.tunnel_token | present) then "remote" else "local" end), ha_route_configured:(.external_hostname | present), ha_tls:policy("ha_"), catch_all:{scheme:(.catch_all_service | scheme), nginx_proxy_manager:(.nginx_proxy_manager == true),tls:policy("catch_all_")}, additional_hosts:((.additional_hosts // []) | to_entries | map({route:(.key+1),scheme:(.value.service | scheme),auth:(.value | auth),tls:(.value | policy(""))}))}
     ' 2>/dev/null); then

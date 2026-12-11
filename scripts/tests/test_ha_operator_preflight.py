@@ -39,6 +39,15 @@ elif args[0] in ("apps", "addons") and args[1] == "info":
         data["options"]["additional_hosts"] = [None]
     elif mode == "local":
         data["options"].pop("tunnel_token")
+    elif mode == "redacted":
+        # Supervisor info_data() intentionally returns {} to unprivileged callers.
+        data["options"] = {}
+    elif mode == "defaults":
+        data["options"] = {"external_hostname":"", "additional_hosts":[]}
+    elif mode == "invalid_token":
+        data["options"]["tunnel_token"] = True
+    elif mode == "missing_options":
+        data.pop("options")
 else:
     sys.exit(1)
 print(json.dumps({"result":"ok", "data":data}))
@@ -73,10 +82,25 @@ class OperatorPreflightTest(unittest.TestCase):
                 self.assertEqual([x["scheme"] for x in cloud["additional_hosts"]], ["https", "http", "other"])
 
     def test_unavailable_details(self):
-        for mode in ("malformed", "info_error"):
-            result = self.run_fixture(mode)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(json.loads(result.stdout)["cloudflared"][0]["status"], "unavailable")
+        for mode in ("malformed", "info_error", "redacted", "invalid_token", "missing_options"):
+            with self.subTest(mode=mode):
+                result = self.run_fixture(mode)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                data = json.loads(result.stdout)
+                self.assertEqual(len(data["apps"]), 3)
+                cloud = data["cloudflared"][0]
+                self.assertEqual(cloud["status"], "unavailable")
+                self.assertNotIn("mode", cloud)
+                self.assertNotIn("additional_hosts", cloud)
+
+    def test_visible_default_options(self):
+        result = self.run_fixture("defaults")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        cloud = json.loads(result.stdout)["cloudflared"][0]
+        self.assertEqual(cloud["status"], "ok")
+        self.assertEqual(cloud["mode"], "local")
+        self.assertFalse(cloud["ha_route_configured"])
+        self.assertEqual(cloud["additional_hosts"], [])
 
     def test_list_failure(self):
         result = self.run_fixture("list_error")
