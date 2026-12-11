@@ -37,7 +37,7 @@ cloud_summary() {
       def policy($p): {skip_verify:(.[$p+"origin_tls_skip_verify"] | if . == null or type == "boolean" then . else "invalid" end), name_configured:(.[$p+"origin_tls_server_name"] | present), ca_configured:(.[$p+"origin_tls_ca"] | present)};
       def auth: if (.bearer_token | present) then (if (.basic_auth_username | present) or (.basic_auth_password | present) then "conflict" else "bearer" end) elif (.basic_auth_username | present) and (.basic_auth_password | present) then "basic" elif (.basic_auth_username | present) or (.basic_auth_password | present) then "incomplete_basic" else "none" end;
       if length != 1 or .[0].result != "ok" or (.[0].data.options | type) != "object" then error("invalid app info") else .[0].data.options end
-      # Supervisor deliberately returns {} for another app's options when
+      # Supervisor deliberately returns {} for options of another app when
       # the caller lacks permission. Never interpret redaction as local mode.
       | if length == 0 then error("empty or redacted options") else . end
       | if (.tunnel_token != null and (.tunnel_token | type) != "string") then error("invalid tunnel token type") else . end
