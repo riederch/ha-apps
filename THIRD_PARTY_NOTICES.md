@@ -6,7 +6,7 @@ The `gitea` app definition uses the prebuilt image maintained by AlexBelgium:
 
 - Project: `alexbelgium/hassio-addons`
 - App: `gitea`
-- Runtime version: `1.27.2`
+- Runtime version: `1.27.3`
 - Image: `ghcr.io/alexbelgium/gitea-{arch}`
 - Upstream license: MIT
 

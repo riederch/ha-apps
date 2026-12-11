@@ -1,5 +1,5 @@
 name: Gitea
-version: "1.27.2"
+version: "1.27.3"
 slug: gitea
 description: Self-hosted Git service with repositories, issues, pull requests, SSH and Actions.
 url: https://github.com/riederch/ha-apps/tree/main/gitea

@@ -1,0 +1,70 @@
+name: Gitea upstream image verification
+
+on:
+  pull_request:
+    paths:
+      - "gitea/**"
+      - ".github/workflows/gitea-image.yaml"
+  push:
+    branches: [main]
+    paths:
+      - "gitea/**"
+      - ".github/workflows/gitea-image.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Gitea image (${{ matrix.arch }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: amd64, platform: linux/amd64}
+          - {arch: aarch64, platform: linux/arm64}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Pull and inspect the pinned HA image
+        shell: bash
+        env:
+          APP_ARCH: ${{ matrix.arch }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^version: "\([0-9][0-9.]*\)"$/\1/p' gitea/config.yaml)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          grep -Fxq 'image: ghcr.io/alexbelgium/gitea-{arch}' gitea/config.yaml
+          image="ghcr.io/alexbelgium/gitea-$APP_ARCH:$version"
+          docker pull --platform "$PLATFORM" "$image"
+          actual="$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")"
+          test "$actual" = "$PLATFORM"
+          digests="$(docker image inspect --format '{{json .RepoDigests}}' "$image")"
+          test "$digests" != '[]'
+          {
+            echo "### Gitea upstream image"
+            printf 'Image: `%s`\n\nPlatform: `%s`\n\nRepository digests: `%s`\n' "$image" "$actual" "$digests"
+            echo "Image pull and architecture check only. No container started; no migration or live data verified."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  migration-smoke:
+    name: Gitea synthetic SQLite migration (amd64)
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Rehearse migration and restore using disposable data
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_version=1.27.2
+          target_version="$(sed -n 's/^version: "\([0-9][0-9.]*\)"$/\1/p' gitea/config.yaml)"
+          [[ "$target_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$source_version" == "$target_version" ]]; then
+            echo "Baseline version; no migration tested."
+            exit 0
+          fi
+          bash gitea/tests/test_sqlite_migration.sh "$source_version" "$target_version"
