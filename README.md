@@ -1,6 +1,6 @@
 # Home Assistant Apps
 
-Eigenes Home-Assistant-Repository von Christoph Rieder mit fünf Home-Assistant-OS-Apps und der separat über HACS installierbaren **Local EMS**-Integration. Apps und Integration haben unabhängige Versionsstände und Installationswege.
+Eigenes Home-Assistant-Repository von Christoph Rieder mit fünf Home-Assistant-OS-Apps. Die weitere Entwicklung der benutzerdefinierten Integration **Local EMS** erfolgt ausschließlich im [eigenständigen Repository](https://github.com/riederch/ha-local-ems). Die bisherige Integrationskopie bleibt hier vorübergehend als Kompatibilitäts- und Rückfallstand erhalten. Apps und Integration haben unabhängige Versionsstände und Installationswege.
 
 ## Enthaltene Apps
 
@@ -13,8 +13,7 @@ Eigenes Home-Assistant-Repository von Christoph Rieder mit fünf Home-Assistant-
 | [**Cloudflared Origin Auth**](cloudflared_auth/README.md) | Cloudflare Tunnel mit optionalem Basic-/Bearer-Zugriffsschutz für lokal verwaltete Zusatzhosts |
 
 Jede App besitzt eine eigene Store-Einführung und ein eigenes Icon und Logo.
-Die separat installierbare Integration [Local EMS](#local-ems-benutzerdefinierte-integration-beta-050b9)
-hat eigene lokale Markenbilder und eine aktuelle deutsch-/englischsprachige Einrichtung.
+Die Integration [Local EMS](https://github.com/riederch/ha-local-ems) hat eigene lokale Markenbilder und eine deutsch-/englischsprachige Einrichtung. Der [historische Integrationsstand](#local-ems-benutzerdefinierte-integration-beta-050b9) in diesem Repository ist während der Migration weiterhin dokumentiert.
 [Branding-Übersicht, Herkunft und Validierung](docs/branding.md).
 
 ## Repository in Home Assistant hinzufügen
@@ -106,13 +105,11 @@ Netzabrechnung.
 
 ### Installation und Aktualisierung
 
-**HA 2026.11+:** Der integrierte Marketplace akzeptiert keine gemischten HA-OS-App-Repositories. Die Auslagerung wird in [Issue #39](https://github.com/riederch/ha-apps/issues/39) bearbeitet; bestehende Local-EMS-Installationen nicht deinstallieren. Bis zur Freigabe der eigenständigen Quelle gilt die folgende bisherige HACS-Installation nur für ältere HA-Versionen bzw. den vorhandenen Entwicklungsstand.
+**Neue Entwicklungsquelle:** [riederch/ha-local-ems](https://github.com/riederch/ha-local-ems). Der eigenständige Import von `0.5.0b9` (Commit [956d377](https://github.com/riederch/ha-local-ems/commit/956d377d0806fa7ca352380a6e2f0eda77fb895a)) hat [Standalone-Tests](https://github.com/riederch/ha-local-ems/actions/runs/48536560465) und [HACS/hassfest](https://github.com/riederch/ha-local-ems/actions/runs/48536560538) bestanden. Stand 11.12.2026 fehlt noch der veröffentlichte Beta-Release und der praktische Marketplace-Quellenwechsel ist nicht abgenommen.
 
-1. HACS → benutzerdefinierte Repositories → `https://github.com/riederch/ha-apps` als Typ **Integration** hinzufügen.
-2. **Local EMS** installieren bzw. auf den aktuellen `main`-Stand aktualisieren; HA neu starten.
-3. Bei Neuinstallation: Einstellungen → Geräte & Dienste → Integration hinzufügen → **Local EMS**.
-4. Einen kumulativen, ausschließlich Netzbezug messenden Wh/kWh-Sensor auswählen (z. B. `sensor.kng_p_in`). Standard: Grenzwert 10 kW, Warnung 9 kW.
-5. Native Sensoren und Warnentitäten verwenden. Weitere Geräte, Messquellen und Freigabesignale unter **Konfigurieren** zuordnen.
+**Bestehende Installationen:** Die alte Repository-Zuordnung und die Integrationsdateien vorerst behalten. Keine Deinstallation, keine zweite Config-Entry und keine manuelle Änderung an `.storage`. Der Marketplace ab HA 2026.11 akzeptiert keine gemischten HA-OS-App-Repositories. Neue Installationen und spätere Updates sollen nach der entsprechenden Release-/Migrationsfreigabe ausschließlich aus dem eigenständigen Repository erfolgen. Siehe [Migrationsanleitung](https://github.com/riederch/ha-local-ems/blob/main/docs/marketplace-migration.md), [Abnahmeticket](https://github.com/riederch/ha-local-ems/issues/1) und [ha-apps #39](https://github.com/riederch/ha-apps/issues/39).
+
+Die folgenden Konfigurations- und Versionshinweise beschreiben den erhaltenen Integrationsstand. Ein kumulativer, ausschließlich Netzbezug messender Wh/kWh-Sensor ist erforderlich; weitere Geräte und Messquellen werden über die Integrationseinstellungen zugeordnet.
 
 Bei einem Update bestehender Einträge sind für die neue Monatsspitze weder
 eine Neukonfiguration noch zusätzliche YAML-Helfer nötig.
@@ -151,8 +148,8 @@ Weiterführende Dokumentation:
 [Energiefluss](docs/local-ems-flow.md),
 [Peak-Gauge](docs/local-ems-peak-gauge.md).
 
-Die folgenden Versionsnotizen dokumentieren die Entwicklung der Integration;
-sie sind keine separate aktuelle Versionsbeschreibung.
+Die folgenden Versionsnotizen dokumentieren die bisherige Entwicklung der Integration;
+sie sind keine separate aktuelle Versionsbeschreibung. Aktuelle Dokumentation, neue Änderungen und Issues gehören in das eigenständige Repository.
 
 ### Local EMS 0.1.0b2 – Anzeige als Integration
 

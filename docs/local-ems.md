@@ -1,5 +1,7 @@
 # Local EMS: Architektur und Umsetzungsstand
 
+**Historischer Kompatibilitätsstand:** Dieses Dokument beschreibt die in `ha-apps` verbleibende Integrationskopie. Führende Dokumentation und weitere Entwicklung: [ha-local-ems](https://github.com/riederch/ha-local-ems). Die [Migrationsanleitung](https://github.com/riederch/ha-local-ems/blob/main/docs/marketplace-migration.md) und das [Abnahmeticket](https://github.com/riederch/ha-local-ems/issues/1) sind maßgeblich; keine parallele Codepflege. Bestehende Installationen vor der Freigabe nicht entfernen oder neu einrichten.
+
 **Entwicklungsstand:** 0.5.0b9 (wirtschaftliches Leistungsziel, [PR #56](https://github.com/riederch/ha-apps/pull/56)), 10.12.2026. Vorherige geprüfte Basis: 0.5.0b8 ([PR #53](https://github.com/riederch/ha-apps/pull/53)). Beta, ausschließlich lesende Geräteintegration. Produktive Standortabnahme und Abgleich mit den Netzbetreiberwerten sind offen.
 
 ## Ziel
@@ -82,11 +84,11 @@ garantieren.
 
 ## Repository und Installation
 
-Das Repository enthält bereits **Home-Assistant-Apps**; diese bleiben in
-ihren bisherigen Unterverzeichnissen. Die zusätzliche Integration lebt unter
-\`custom_components/local_ems/\`, mit \`hacs.json\` im Repository-Stamm.
-HACS installiert nur die Integration, nicht die Apps. Der HA-App-Store
-bleibt von der Integrationsverwendung getrennt.
+Die fünf **Home-Assistant-Apps** bleiben in diesem Repository. Die bisherige
+Integrationskopie unter `custom_components/local_ems/` samt `hacs.json` wird
+bis zur nachgewiesenen Migration als Rückfallstand behalten. Das
+[eigenständige Repository](https://github.com/riederch/ha-local-ems) ist die führende Entwicklungsquelle.
+Der HA-App-Store bleibt von der Integrationsverwendung getrennt.
 
 ## Ursprüngliche Abnahmekriterien für 0.1
 
@@ -122,26 +124,21 @@ keine eigene dauerhafte Roh-Verbrauchshistorie. Die Monatsspitze beobachtet
 beide Ereignistypen separat, hält einen begrenzten Intervallpuffer und
 speichert lediglich das abgeleitete Aggregat über HA.
 
-## Installation über HACS (ältere HA-Versionen)
+## Installationsquelle und Migration
 
-**HA 2026.11+:** Der neue Marketplace verlangt eine eigenständige Quelle ohne HA-OS-Apps. Die Auslagerung ist unter [Issue #39](https://github.com/riederch/ha-apps/issues/39) dokumentiert. Bestehende Config-Entries und Dateien bleiben erhalten, bis der Quellenwechsel geprüft ist.
+Für neue Installationen und weitere Updates ist nach Release-/Migrationsfreigabe
+das [eigenständige Repository](https://github.com/riederch/ha-local-ems) vorgesehen. Der Marketplace ab
+HA 2026.11 akzeptiert keine gemischten HA-OS-App-Repositories. Die zuvor
+verwendete HACS-Quelle `riederch/ha-apps` ist ein Kompatibilitätsstand,
+keine zweite aktive Entwicklungsquelle.
 
-Die Integration befindet sich im Repository `riederch/ha-apps` auf `main`
-und wird als benutzerdefinierte HACS-Integration installiert. Die
-Geräteverwaltung wird über den bestehenden Integrationseintrag unter
-**Konfigurieren** geöffnet. Keine YAML-Datei erforderlich. Bei einem
-Update auf 0.5.0b8 wird die Monatsspitze automatisch registriert; HA-Neustart
-nach dem HACS-Download. Bereits vergebene Entitäts-IDs und Optionen werden
-nicht migriert oder umbenannt. Vor aktivem Schaltbetrieb (erst in einer
-späteren Version) sind gesonderte Gerätetests und Freigaben erforderlich.
-
-**HACS-Validierung:** Das gemeinsame `ha-apps`-Repository enthält
-gleichzeitig Home-Assistant-Apps und diese Custom-Integration. Der HACS-Check
-prüft das ganze GitHub-Repository: Beschreibung, Topics und eine sauber
-geklärte Repository-Lizenz sowie die Branding-Assets (`icon.png`).
-Diese Metadaten sind derzeit noch offen; sie werden **nicht** durch das
-Anlegen von `hacs.json` ersetzt. Eine pauschale Lizenz für vorhandenen
-Fremdcode darf nicht ohne Prüfung hinzugefügt werden.
+Die GitHub-Description und Topics des eigenständigen Repositorys wurden
+verifiziert; [HACS und hassfest](https://github.com/riederch/ha-local-ems/actions/runs/48536560538)
+sowie [Standalone-CI](https://github.com/riederch/ha-local-ems/actions/runs/48536560465) sind vollständig
+grün. Ein Beta-Release fehlt zum Stand 11.12.2026 noch. Die reale isolierte
+und produktive Abnahme des Marketplace-Quellenwechsels bleibt offen.
+Bestehende Config-Entries, Entitäten, Historie, Optionen und Ressourcen
+müssen erhalten bleiben. Siehe [Migrationsanleitung](https://github.com/riederch/ha-local-ems/blob/main/docs/marketplace-migration.md).
 
 ## Dokumentierter Validierungsstand
 
@@ -169,30 +166,18 @@ außerhalb des Local-EMS-Prüfumfangs. Die beiden Testphasen haben bestanden.
 Die Merge-Freigabe wurde in PR #53 dokumentiert; eine unabhängige
 GitHub-Review liegt nicht vor.
 
-## HACS: eigene Quelle vs. öffentlicher Katalog
+## Historische HACS-Validierung und öffentlicher Katalog
 
-Diese Integration wird als **benutzerdefiniertes Repository** in HACS
-verwendet. Der CI-Lauf prüft die Integrationsstruktur, das Manifest,
-Branding und HACS-Konfiguration.
+Die früheren Metadatenausnahmen in der CI des gemischten Repositorys
+sind historische Nachweise für diesen Rückfallstand. Im eigenständigen
+Repository sind die Description-/Topics-Prüfungen ohne diese Ausnahmen
+bestanden. Das ist weder eine Veröffentlichung im öffentlichen Katalog
+noch eine produktive Freigabe. Die Standortabnahme mit realen HA- und
+Smartmeter-Daten ist weiterhin notwendig.
 
-Die **Katalog-Metadatenprüfungen** für `description` und `topics` sind
-im HACS-Action-Workflow ausdrücklich als Ausnahme dokumentiert. Die
-README-/Architekturdokumentation ersetzt diese Repository-Metadaten nicht. Diese Angaben sind für eine öffentliche Katalog-Aufnahme
-weiterhin erforderlich und **nicht als erledigt zu betrachten**.
-
-Der `license`-Check wird nur auf PR-Branches übersprungen, da GitHubs
-Lizenz-API die `LICENSE` auf dem Default-Branch auswertet. Auf `main`
-wird der Lizenz-Check erneut vollständig durchgeführt. Falls die Lizenz
-danach nicht erkannt wird, bleibt die HACS-Validierung offen.
-
-Empfohlene GitHub-Metadaten: Beschreibung `Home Assistant apps and a local,
-modular Home Energy Management System (EMS) integration`, Topics
-`home-assistant`, `hacs`, `ems`, `energy-management`.
-
-Der HACS-CI-Status mit konfigurierten Ausnahmen ist **keine Freigabe für
-den öffentlichen HACS-Katalog**. Ein Standorttest mit der tatsächlich
-installierten Home-Assistant-Version und KNG-Smartmeter-Daten ist
-zusätzlich zum bestandenen isolierten CI-Laufzeittest notwendig.
+Die folgenden Funktions- und Versionsnotizen bleiben historische
+Dokumentation; aktuelle Installations- und Update-Anweisungen stehen in
+[ha-local-ems](https://github.com/riederch/ha-local-ems).
 
 ## Fix 0.1.0b2: Anzeige unter Integrationen statt Helfern
 
