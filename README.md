@@ -13,7 +13,7 @@ Eigenes Home-Assistant-Repository von Christoph Rieder mit fünf Home-Assistant-
 | [**Cloudflared Origin Auth**](cloudflared_auth/README.md) | Cloudflare Tunnel mit optionalem Basic-/Bearer-Zugriffsschutz für lokal verwaltete Zusatzhosts |
 
 Jede App besitzt eine eigene Store-Einführung und ein eigenes Icon und Logo.
-Die separat installierbare Integration [Local EMS](#local-ems-hacs-integration-beta-050b8)
+Die separat installierbare Integration [Local EMS](#local-ems-benutzerdefinierte-integration-beta-050b9)
 hat eigene lokale Markenbilder und eine aktuelle deutsch-/englischsprachige Einrichtung.
 [Branding-Übersicht, Herkunft und Validierung](docs/branding.md).
 
@@ -43,6 +43,7 @@ Cloudflared Origin Auth verwendet für geschützte Zusatzhosts einen ausschließ
 ## Migrationen
 
 Bestehende Installationen werden bei Versionswechseln nach Möglichkeit ohne manuelle Neukonfiguration übernommen. Versionsspezifische Hinweise, Rollback-Punkte und unveränderte Datenpfade sind in [`MIGRATIONS.md`](MIGRATIONS.md) dokumentiert.
+Für die produktive Abnahme steht eine [rein lesende Betreiber-Inventur](docs/ha-operator-preflight.md) zur Verfügung.
 
 ## Aktuelle Runtime-Stände
 
