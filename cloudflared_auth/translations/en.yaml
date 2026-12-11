@@ -51,6 +51,42 @@ configuration:
         description: >-
           Token a client must send as an Authorization: Bearer header. Requests
           without the matching token are rejected with HTTP 401.
+      origin_tls_skip_verify:
+        name: 'Explicitly skip origin TLS verification'
+        description: >-
+          Temporary HTTPS compatibility exception only; verification is enabled by default.
+      origin_tls_server_name:
+        name: 'Origin TLS certificate name'
+        description: >-
+          Optional DNS name in the HTTPS origin certificate.
+      origin_tls_ca:
+        name: 'Origin CA file'
+        description: >-
+          Optional PEM filename in the app configuration directory, without a path.
+  ha_origin_tls_skip_verify:
+    name: 'HA: Explicitly skip origin TLS verification'
+    description: >-
+      Temporary HTTPS compatibility exception only; verification is enabled by default.
+  ha_origin_tls_server_name:
+    name: 'HA: Origin TLS certificate name'
+    description: >-
+      Optional DNS name in the HTTPS origin certificate.
+  ha_origin_tls_ca:
+    name: 'HA: Origin CA file'
+    description: >-
+      Optional PEM filename in the app configuration directory, without a path.
+  catch_all_origin_tls_skip_verify:
+    name: 'Catch-all: Explicitly skip origin TLS verification'
+    description: >-
+      Temporary HTTPS compatibility exception only; verification is enabled by default.
+  catch_all_origin_tls_server_name:
+    name: 'Catch-all: Origin TLS certificate name'
+    description: >-
+      Optional DNS name in the HTTPS origin certificate.
+  catch_all_origin_tls_ca:
+    name: 'Catch-all: Origin CA file'
+    description: >-
+      Optional PEM filename in the app configuration directory, without a path.
   post_quantum:
     name: Use post-quantum cryptography
     description: >-
@@ -72,7 +108,8 @@ configuration:
     name: Cloudflare Tunnel token
     description: >-
       Token for a remotely managed Cloudflare Tunnel. When this is set,
-      Cloudflare remote management is used and the local ingress options,
-      including additional host authentication, are ignored.
+      Cloudflare remote management is used and the local ingress options
+      are not applied. The app rejects configured local host authentication or
+      explicit local origin TLS options; manage these policies in Cloudflare.
 network:
   36500/tcp: Metrics web interface (36500/tcp)

@@ -1,5 +1,13 @@
 # Migrationen
 
+## 2026-12-10 – Cloudflared Origin Auth `7.0.23-rch1` → `7.0.23-rch2` (TLS hardening candidate)
+
+- HTTPS origin verification defaults to enabled for protected Nginx and direct Cloudflared routes (additional hosts, Home Assistant and catch-all). HTTP routes, upstream runtime, tunnel identity and persistent paths remain unchanged.
+- Before deployment inventory ALL HTTPS origins and their certificate names, trust chains and CA files. Configure `origin_tls_server_name` / `origin_tls_ca` (PEM filename in app config), and matching `ha_origin_tls_*` / `catch_all_origin_tls_*` fields. `*_skip_verify: true` is an explicit temporary exception. Existing self-signed or name-mismatched routes may fail until configured.
+- Back up first and test public HA host, protected Basic/Bearer and direct origins, certificate trust/name failures, streaming/WebSocket, tunnel reconnect and fallback. No automatic deployment.
+- Rollback: stop the app, restore matching configuration and `7.0.23-rch1`; this reinstates the prior insecure TLS defaults. Prefer correcting trust.
+
+
 ## 2026-12-10 – Gitea Runner `5.4.1-rch1` → `5.4.1-rch2` (Node.js bridge)
 
 - Retain the 5.4.1 runtime and built-in checkout; add Alpine Node.js 24 for pinned checkout v5.1.0. No new HA permissions or persistent state changes.
