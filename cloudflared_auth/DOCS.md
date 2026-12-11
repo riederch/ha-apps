@@ -174,7 +174,11 @@ For the generated Home Assistant route use the top-level
 for absent or non-HTTPS origins. `origin_tls_skip_verify: true` (or its
 top-level counterparts) is an explicit, logged, temporary compatibility
 exception only. Prefer trusted certificates. For remote-managed tunnels,
-origin trust and access policy are managed on the Cloudflare side.
+origin trust and access policy are managed on the Cloudflare side. The app
+refuses to start if a remote tunnel token is combined with explicit local
+origin TLS options for any route (including `skip_verify: false`). Remove
+those options rather than relying on a policy that would never be applied.
+Unset/null options and empty optional names/CA fields are accepted.
 
 The protected proxy still strips the Authorization header; token matching
 is now case-sensitive and its config is private from creation. Listener

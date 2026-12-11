@@ -109,6 +109,7 @@ configuration:
     description: >-
       Token for a remotely managed Cloudflare Tunnel. When this is set,
       Cloudflare remote management is used and the local ingress options,
-      including additional host authentication, are ignored.
+      are not applied. The app rejects configured local host authentication or
+      explicit local origin TLS options; manage these policies in Cloudflare.
 network:
   36500/tcp: Metrics web interface (36500/tcp)

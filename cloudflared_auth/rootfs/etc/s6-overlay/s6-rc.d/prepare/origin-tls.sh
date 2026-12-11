@@ -1,6 +1,37 @@
 # Origin trust policy for locally managed tunnels.
 AUTH_TLS_ROUTES='[]'
 
+# Remote-managed tunnels never execute the local ingress generator. Do not
+# silently accept explicit local TLS policy, even an explicit false skip flag.
+rejectRemoteManagedTls() {
+    bashio::config.has_value 'tunnel_token' || return 0
+
+    local options policy
+    options="$(bashio::app.config)" ||
+        bashio::exit.nok "Cannot verify local origin TLS options in remote-managed tunnel mode"
+    policy="$(jq -ser '
+        def tls_configured($prefix):
+            (.[$prefix + "origin_tls_skip_verify"] != null)
+            or ((.[$prefix + "origin_tls_server_name"] // "") != "")
+            or ((.[$prefix + "origin_tls_ca"] // "") != "");
+        if length != 1 or (.[0] | type) != "object" then
+            error("invalid options object")
+        else .[0] end
+        | (if .additional_hosts == null then [] else .additional_hosts end) as $hosts
+        | if ($hosts | type) != "array" or any($hosts[]; type != "object") then
+            error("invalid additional_hosts")
+          elif tls_configured("ha_") or tls_configured("catch_all_")
+              or any($hosts[]; tls_configured("")) then "present"
+          else "absent" end
+    ' <<<"$options" 2>/dev/null)" ||
+        bashio::exit.nok "Cannot verify local origin TLS options in remote-managed tunnel mode"
+    case "$policy" in
+        absent) return 0 ;;
+        present) bashio::exit.nok "Local origin TLS options do not apply to remote-managed tunnels; remove them and configure origin TLS in Cloudflare instead" ;;
+        *) bashio::exit.nok "Cannot verify local origin TLS options in remote-managed tunnel mode" ;;
+    esac
+}
+
 validateOriginTlsPolicy() {
     local service="$1" skip="$2" name="$3" ca="$4"
     TLS_CA_PATH=""

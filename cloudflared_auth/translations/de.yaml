@@ -112,7 +112,8 @@ configuration:
     description: >-
       Token fuer einen remote verwalteten Cloudflare Tunnel. Wenn dieser gesetzt
       ist, wird die Cloudflare-Remoteverwaltung verwendet und lokale
-      Ingress-Optionen einschliesslich der Host-Authentifizierung werden
-      ignoriert.
+      Ingress-Optionen werden nicht angewandt. Die App verweigert den Start
+      bei konfigurierter lokaler Host-Authentifizierung oder expliziten
+      lokalen Origin-TLS-Optionen. Diese Richtlinien in Cloudflare verwalten.
 network:
   36500/tcp: Metrics-Weboberflaeche (36500/tcp)

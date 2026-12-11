@@ -12,7 +12,8 @@ trap 'rm -rf "$TMPDIR_TEST"' EXIT
 # shellcheck disable=SC1090
 source <(sed -n '/^rejectRemoteManagedAuth() {/,/^}/p' "$SCRIPT")
 source <(sed -n '/^validateProtectedIngressRoutes() {/,/^}/p' "$SCRIPT")
-declare -F rejectRemoteManagedAuth validateProtectedIngressRoutes >/dev/null
+source "$(dirname "$SCRIPT")/origin-tls.sh"
+declare -F rejectRemoteManagedAuth rejectRemoteManagedTls validateProtectedIngressRoutes >/dev/null
 
 bashio::config.has_value() {
     case "$1" in
@@ -21,7 +22,7 @@ bashio::config.has_value() {
         *) return 1 ;;
     esac
 }
-bashio::app.config() { printf '%s' "${OPTIONS_JSON:-}"; }
+bashio::app.config() { [[ "${FAIL_CONFIG_READ:-0}" == 0 ]] || return 1; printf '%s' "${OPTIONS_JSON:-}"; }
 bashio::jq() { jq -cr "$2" <<<"$1"; }
 bashio::exit.nok() { printf 'Rejected as expected: %s\n' "$*" >&2; exit 79; }
 
@@ -43,6 +44,47 @@ HAS_TOKEN=1 HAS_HOSTS=1 OPTIONS_JSON='{"additional_hosts":[{"hostname":"other.ex
 must_reject env HAS_TOKEN=1 HAS_HOSTS=1 OPTIONS_JSON='{"additional_hosts":[{"basic_auth_username":"user","basic_auth_password":"test"}]}' bash -c 'source <(sed -n "/^rejectRemoteManagedAuth() {/,/^}/p" "$1"); bashio::config.has_value() { [[ "$1" == tunnel_token || "$1" == additional_hosts ]]; }; bashio::app.config() { printf "%s" "$OPTIONS_JSON"; }; bashio::jq() { jq -cr "$2" <<<"$1"; }; bashio::exit.nok() { exit 79; }; rejectRemoteManagedAuth' _ "$SCRIPT"
 must_reject env HAS_TOKEN=1 HAS_HOSTS=1 OPTIONS_JSON='{"additional_hosts":[{"bearer_token":"secret"}]}' bash -c 'source <(sed -n "/^rejectRemoteManagedAuth() {/,/^}/p" "$1"); bashio::config.has_value() { [[ "$1" == tunnel_token || "$1" == additional_hosts ]]; }; bashio::app.config() { printf "%s" "$OPTIONS_JSON"; }; bashio::jq() { jq -cr "$2" <<<"$1"; }; bashio::exit.nok() { exit 79; }; rejectRemoteManagedAuth' _ "$SCRIPT"
 must_reject env HAS_TOKEN=1 HAS_HOSTS=1 OPTIONS_JSON='{invalid json' bash -c 'source <(sed -n "/^rejectRemoteManagedAuth() {/,/^}/p" "$1"); bashio::config.has_value() { [[ "$1" == tunnel_token || "$1" == additional_hosts ]]; }; bashio::app.config() { printf "%s" "$OPTIONS_JSON"; }; bashio::jq() { jq -cr "$2" <<<"$1"; }; bashio::exit.nok() { exit 79; }; rejectRemoteManagedAuth' _ "$SCRIPT"
+
+
+# Remote management bypasses the local ingress generator. Cover explicit TLS
+# policy for every route class, including false (an explicit verify request).
+must_reject_tls() {
+    local rc=0 output
+    output="$(rejectRemoteManagedTls 2>&1)" || rc=$?
+    [[ "$rc" == 79 && "$output" != *synthetic-secret* ]] || {
+        echo 'FAIL: remote TLS guard did not fail closed without leaking input' >&2
+        exit 1
+    }
+}
+HAS_TOKEN=0 OPTIONS_JSON='{"ha_origin_tls_ca":"ca.pem"}' rejectRemoteManagedTls
+for options in \
+    '{}' \
+    '{"additional_hosts":[]}' \
+    '{"additional_hosts":[{"hostname":"origin.example.test","service":"https://origin.example.test"}]}' \
+    '{"ha_origin_tls_skip_verify":null,"ha_origin_tls_ca":"","additional_hosts":[{"origin_tls_server_name":""}]}'; do
+    HAS_TOKEN=1 OPTIONS_JSON="$options" rejectRemoteManagedTls
+done
+for options in \
+    '{"additional_hosts":[{"origin_tls_skip_verify":true}]}' \
+    '{"additional_hosts":[{"origin_tls_skip_verify":false}]}' \
+    '{"additional_hosts":[{"origin_tls_server_name":"origin.example.test"}]}' \
+    '{"additional_hosts":[{"origin_tls_ca":"ca.pem"}]}' \
+    '{"ha_origin_tls_skip_verify":true}' \
+    '{"ha_origin_tls_skip_verify":false}' \
+    '{"ha_origin_tls_server_name":"origin.example.test"}' \
+    '{"ha_origin_tls_ca":"ca.pem"}' \
+    '{"catch_all_origin_tls_skip_verify":true}' \
+    '{"catch_all_origin_tls_skip_verify":false}' \
+    '{"catch_all_origin_tls_server_name":"origin.example.test"}' \
+    '{"catch_all_origin_tls_ca":"ca.pem"}' \
+    '{"additional_hosts":false}' \
+    '{"additional_hosts":{}}' \
+    '{"additional_hosts":[null]}' \
+    'null' '{}{}' '{"tunnel_token":"synthetic-secret",'; do
+    HAS_TOKEN=1 OPTIONS_JSON="$options" must_reject_tls
+done
+HAS_TOKEN=1 FAIL_CONFIG_READ=1 OPTIONS_JSON='{}' must_reject_tls
+echo 'PASS: remote origin TLS policy matrix'
 
 AUTH_EXPECTED_ROUTES='[{"hostname":"basic.example.test","service":"http://127.0.0.1:19080"},{"hostname":"bearer.example.test","service":"http://127.0.0.1:19081"}]'
 cat >"$TMPDIR_TEST/good.json" <<'JSON'
