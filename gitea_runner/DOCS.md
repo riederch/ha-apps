@@ -1,12 +1,12 @@
 # Gitea Runner
 
-Diese Home-Assistant-App stellt den offiziellen **Gitea Runner 5.4.1** als bewusst schlanken Host-Mode-Runner bereit.
+Diese Home-Assistant-App stellt den offiziellen **Gitea Runner 6.2.0** als bewusst schlanken Host-Mode-Runner bereit.
 
 Der Runner ist fuer vertrauenswuerdige, leichte Workflows gedacht, die direkt im App-Container ausgefuehrt werden. Er bekommt **keinen Docker-Socket, keinen Supervisor-Zugriff und keine privilegierten Rechte**.
 
 ## Warum Host-Mode?
 
-Fuer die gemeinsamen Knowledge-Base-Workflows werden vor allem Git, Shell, Python 3 und der in Gitea Runner 5 enthaltene `builtin:checkout` benoetigt. Dafuer ist kein Docker-in-Docker erforderlich.
+Fuer die gemeinsamen Knowledge-Base-Workflows werden Git, Shell und Python 3 benoetigt. Runner 6 entfernt `builtin:checkout`. Vor dem Upgrade muessen alle zugewiesenen Workflows auf eine freigegebene, gepinnte Checkout-Action umgestellt werden. Dafuer ist kein Docker-in-Docker erforderlich.
 
 Der Standard-Label ist:
 
@@ -91,15 +91,62 @@ liegen. Ein CI-Container-Build ersetzt diesen Laufzeittest nicht.
 
 ## Runtime
 
-- Home Assistant app: `5.4.1-rch2`
-- Node.js: `24.x` (Alpine package; required for checkout v5.1.0)
-- Gitea Runner: `5.4.1`
+- Home Assistant app: `6.2.0-rch1`
+- Gitea Runner: `6.2.0`
+- Node.js: `24.x` (Alpine package)
 - Python: `3.x` (Alpine package)
-- Upstream image: `docker.io/gitea/runner:5.4.1`
+- Upstream image: `docker.io/gitea/runner:6.2.0`
 - Architectures: `amd64`, `aarch64`
 - Default label: `ha-runner:host`
 - Persistent state: `/data/.runner`
 
+
+## 2026-12-10 – Gitea Runner `5.4.1-rch2` → `6.2.0-rch1` (blocked pending workflow migration)
+
+- Candidate `docker.io/gitea/runner:6.2.0`. Runner 6 requires Gitea >= 1.26.2 and removes `builtin:checkout`.
+- Before merge or rollout: inventory every assigned workflow, migrate `builtin:checkout` to a reviewed, pinned checkout action, validate on the intended job environment and verify permissions. No external repository workflow is changed by this PR.
+- Keep `/data/.runner`, `/data/.ha-runner-instance`, labels, clean-env allowlist and unprivileged host mode. Finish jobs and back up before restart. Require both builds, CLI flags and environment regression test; then validate a trusted live checkout job and absence of HA tokens.
+- Rollback: `5.4.1-rch2` with original registration; ensure migrated workflows remain compatible or restore reviewed previous revisions.
+
+Sources: https://docs.gitea.com/runner/ and https://hub.docker.com/r/gitea/runner/tags
+
+
+## Checkout compatibility and staged migration (2026-12-10)
+
+The actual ARM64 HA runner failed the isolated canary in rchkb run 8995:
+Git 2.54.0 and fetching the pinned public action succeeded, but Node.js
+was missing. The image now installs the Alpine Node.js 24 package
+(`nodejs~24`), checking the major version during both architecture builds.
+
+Use the reviewed, immutable checkout revision
+`https://github.com/actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09`
+(v5.1.0, Node.js 24), with explicit `github-server-url` pointing to the
+Gitea instance. Read-only jobs use the job-scoped token and
+`persist-credentials: false`; jobs that intentionally push need their
+existing authorized credential mechanism, reviewed separately. Do not
+substitute a broad write token for a read-only job.
+
+The CI compatibility fixture uses the actual HA Gitea 1.27.2 binary,
+a disposable SQLite database, synthetic private repository and a local
+mirror of the exact public checkout action revision. No live HA data,
+real credentials, Docker socket or published port are available to the job.
+It checks both checkout modes (read-only and intentional synthetic push),
+Node.js 24 and the absence of inherited HA tokens. The local mirror is
+not a test of external GitHub reachability. This is AMD64 runtime coverage;
+both architectures still build and check Node.js.
+
+**Migration order:** the Node-enabled 5.4.1 bridge `5.4.1-rch2` was merged via PR #55 (8ff7c88) with `builtin:checkout` retained. After backup and installation, prove the pinned action on the actual ARM64 installation; migrate assigned workflows (including
+write-capable workflows) with separate PRs and trusted tests. Only then
+upgrade to 6.2.0. No production workflow or app installation is changed
+by this PR. Keep the existing registration and clean-env allowlist.
+
+Upstream references:
+https://blog.gitea.com/release-of-runner-6.0.0/
+https://github.com/actions/checkout/tree/fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+https://pkgs.alpinelinux.org/packages?branch=v3.24&name=nodejs
+
+
+## Historical bridge release (PR #55)
 
 ## 2026-12-10 – Node.js bridge before Runner 6
 
@@ -126,4 +173,4 @@ assigned workflows are proven compatible, upgrade to Runner 6.
 Rollback to `5.4.1-rch1` with the original registration and compatible
 workflows; the old image does not include Node.js.
 
-No production installation, registration or workflow changes in this PR.
+At the time of merging PR #55, no production installation, registration or workflow changes had been performed.

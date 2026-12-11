@@ -1,8 +1,8 @@
-FROM docker.io/gitea/runner:5.4.1
+FROM docker.io/gitea/runner:6.2.0
 
 USER root
 
-ARG BUILD_VERSION=5.4.1-rch2
+ARG BUILD_VERSION=6.2.0-rch1
 ARG BUILD_ARCH=amd64
 
 # checkout v5.1.0 uses Node.js 24. Install the supported Alpine package
@@ -32,6 +32,6 @@ LABEL io.hass.version="${BUILD_VERSION}" \
       io.hass.type="app" \
       io.hass.arch="${BUILD_ARCH}" \
       org.opencontainers.image.source="https://github.com/riederch/ha-apps" \
-      org.opencontainers.image.description="Home Assistant wrapper for Gitea Runner 5.4.1"
+      org.opencontainers.image.description="Home Assistant wrapper for Gitea Runner 6.2.0"
 
 ENTRYPOINT ["/clean-env.sh", "/sbin/tini", "--", "/run-ha.sh"]

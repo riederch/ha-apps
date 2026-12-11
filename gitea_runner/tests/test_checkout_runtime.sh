@@ -202,23 +202,6 @@ jobs:
           # Push a tag; only pushes to main trigger this fixture workflow.
           git push origin HEAD:refs/tags/checkout-fixture
           echo 'PASS: authorized synthetic push'
-  legacy:
-    runs-on: ha-runner
-    permissions:
-      code: read
-    timeout-minutes: 3
-    steps:
-      - name: Existing builtin checkout remains compatible
-        uses: builtin:checkout
-        with:
-          fetch-depth: 1
-      - name: Validate legacy checkout
-        shell: sh
-        run: |
-          set -eu
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(cat fixture.txt)" = synthetic-only
-          echo 'PASS: existing built-in checkout'
 YAML
 printf '%s\n' synthetic-only >"$root/consumer/fixture.txt"
 sudo -n cp -a "$root/consumer" "$root/state/git/consumer"
@@ -244,9 +227,9 @@ for i in $(seq 1 120); do
       jobs="$(api "/repos/fixture/consumer/actions/runs/$run_id/jobs")"
       jq '.jobs[] | {name,status,conclusion}' <<<"$jobs"
       jq -e '.conclusion == "success"' <<<"$detail" >/dev/null
-      jq -e '(.jobs | length == 3) and all(.jobs[]; .conclusion == "success")' <<<"$jobs" >/dev/null
+      jq -e '(.jobs | length == 2) and all(.jobs[]; .conclusion == "success")' <<<"$jobs" >/dev/null
       api /repos/fixture/consumer/tags/checkout-fixture | jq -e '.name == "checkout-fixture"' >/dev/null
-      echo 'PASS: actual Gitea host-mode read-only checkout, legacy checkout and authorized synthetic push'
+      echo 'PASS: actual Gitea host-mode read-only checkout and authorized synthetic push'
       exit 0
     fi
   fi

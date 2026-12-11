@@ -1,5 +1,5 @@
 name: Gitea Runner
-version: "5.4.1-rch2"
+version: "6.2.0-rch1"
 slug: gitea_runner
 description: Lightweight Gitea Actions runner for trusted host-mode workflows with Git, Python and Node.js.
 url: https://github.com/riederch/ha-apps/tree/main/gitea_runner

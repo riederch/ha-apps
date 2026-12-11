@@ -8,7 +8,7 @@ Eigenes Home-Assistant-Repository von Christoph Rieder mit fünf Home-Assistant-
 |---|---|
 | [**Gitea**](gitea/README.md) | Selbst gehosteter Git-Dienst mit Repositories, Issues, Pull Requests, SSH und Actions |
 | [**Gitea MCP**](gitea_mcp/README.md) | MCP über Streamable HTTP mit strukturiertem Dateizugriff, Binär-Uploads und optionalem Read-only-Modus |
-| [**Gitea Runner**](gitea_runner/README.md) | Vertrauenswürdige Host-Mode-Actions mit Git, Python und Node.js; aktuelle Zwischenversion unterstützt beide Checkout-Verfahren |
+| [**Gitea Runner**](gitea_runner/README.md) | Vertrauenswürdige Host-Mode-Actions mit Git, Python und Node.js; gepinntes Node.js-Checkout-Verfahren |
 | [**Vaultwarden**](vaultwarden/README.md) | Selbst gehosteter, Bitwarden-kompatibler Passwortmanager |
 | [**Cloudflared Origin Auth**](cloudflared_auth/README.md) | Cloudflare Tunnel mit optionalem Basic-/Bearer-Zugriffsschutz für lokal verwaltete Zusatzhosts |
 
@@ -48,7 +48,7 @@ Für die produktive Abnahme steht eine [rein lesende Betreiber-Inventur](docs/ha
 
 - Gitea: `1.27.2`
 - Gitea MCP: `1.13.0`
-- Gitea Runner: `5.4.1` (App `5.4.1-rch2`, bereinigte Job-Prozessumgebung und Node.js 24 als Migrationsbrücke)
+- Gitea Runner: `6.2.0` (App `6.2.0-rch1`, bereinigte Job-Prozessumgebung und Node.js 24)
 - Vaultwarden: `1.37.5`
 - Cloudflared: `2026.11.2`
 
@@ -58,7 +58,7 @@ Die Gitea-App verwendet die etablierte Gitea-App aus [`alexbelgium/hassio-addons
 
 Gitea MCP verwendet den offiziellen Gitea-MCP-Server `1.13.0` aus `docker.gitea.com/gitea-mcp-server`; lokaler Wrapper und HTTP-Bridge ergänzen Home-Assistant-Konfiguration, strukturierte Dateiausgaben und Binär-Uploads.
 
-Gitea Runner verwendet den offiziellen Runner `5.4.1` aus `docker.io/gitea/runner`; der lokale Wrapper ergänzt Home-Assistant-Konfiguration, persistente Registrierung, eine bereinigte Umgebung und Node.js 24 für vertrauenswürdige Host-Mode-Workflows.
+Gitea Runner verwendet den offiziellen Runner `6.2.0` aus `docker.io/gitea/runner`; der lokale Wrapper ergänzt Home-Assistant-Konfiguration, persistente Registrierung, eine bereinigte Umgebung und Node.js 24 für vertrauenswürdige Host-Mode-Workflows.
 
 Die Vaultwarden-App basiert auf [`hassio-addons/app-vaultwarden`](https://github.com/hassio-addons/app-vaultwarden) und verwendet Vaultwarden `1.37.5`.
 
