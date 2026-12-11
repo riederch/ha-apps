@@ -1,10 +1,12 @@
-# Gitea 1.27.2 → 28.3.0: Migrations- und Abnahmeplan
+# Gitea 1.27.2 → 28.4.0: Migrations- und Abnahmeplan
 
-Stand: 2026-11-11 · Status: **Vorbereitung, kein freigegebenes Deployment**
+Stand: 2026-12-09 · Status: **Draft-Kandidat, kein freigegebenes Deployment**
+
+Der neue Runtime-Kandidat ist ausschließlich auf einem Draft-PR vorgesehen; `main` und produktive Installation bleiben bis zur Erfüllung aller unten genannten Pflichtprüfungen unverändert. 28.4.0 schließt weitere Sicherheitslücken; siehe https://blog.gitea.com/release-of-28.4.0/. Der Upstream-App-Manifeststand wurde auf 28.4.0 geprüft, Image-Pull für beide Architekturen und ein synthetischer SQLite-Restore wurden nachgewiesen; der tatsächliche Restore der produktiven Daten bleibt offen.
 
 ## Anlass und Sicherheitspriorität
 
-Das Repository `riederch/ha-apps` pinnt die Home-Assistant-Gitea-App derzeit auf `1.27.2`. Das betreuende Upstream-App-Repository (`alexbelgium/hassio-addons`) nennt bereits `28.3.0`. **Gitea 28** ist der direkte Nachfolger der Reihe `1.27`: Die historische Versionsnummer `1.28` wurde auf `28` verkürzt. Trotzdem sind Breaking Changes und irreversible Datenbankmigrationen möglich.
+Das Repository `riederch/ha-apps` pinnt die Home-Assistant-Gitea-App derzeit auf `1.27.2`. Das betreuende Upstream-App-Repository (`alexbelgium/hassio-addons`) nennt bereits `28.4.0`. **Gitea 28** ist der direkte Nachfolger der Reihe `1.27`: Die historische Versionsnummer `1.28` wurde auf `28` verkürzt. Trotzdem sind Breaking Changes und irreversible Datenbankmigrationen möglich.
 
 Gitea 28.0 und 28.3 haben sicherheitsrelevante Korrekturen, unter anderem bei Actions-Freigaben, SSH, Tokens und Berechtigungen. Zeitnahes Upgrade vorbereiten, aber **nicht allein durch Änderung des Feldes `gitea/config.yaml:version` produktiv auslösen**.
 
@@ -21,7 +23,7 @@ Gitea 28.0 und 28.3 haben sicherheitsrelevante Korrekturen, unter anderem bei Ac
 - [ ] `[migrations]`- und `[security]`-Egress-Konfiguration überprüfen. Ab 28.x gelten neue Egress-Modi, Host-Listen und Port-Regeln. Bestehende `ALLOWED_DOMAINS`, `BLOCKED_DOMAINS`, `ALLOW_LOCALNETWORKS` / `ALLOWED_HOST_LIST` / `BLOCKED_HOST_LIST` ausdrücklich vergleichen; keine ungewollte Öffnung oder Blockade interner Dienste zulassen.
 - [ ] Aufbewahrung von Actions-Historie **entscheiden**: Gitea 28 löscht abgeschlossene Actions-Läufe standardmäßig nach **400 Tagen**. Wenn revisions-/auditrelevante Historie unverändert benötigt wird, vor Upgrade `[actions] RUN_RETENTION_DAYS = 0` setzen; ansonsten Aufbewahrungsfrist bewusst beschließen und dokumentieren.
 - [ ] Prüfen, ob Benutzer-Selbstregistrierung gewünscht ist: 28.x deaktiviert sie standardmäßig; falls benötigt, explizit `[service] DISABLE_REGISTRATION = false` setzen.
-- [ ] Git-Version im tatsächlich verwendeten Image verifizieren (Gitea 28 setzt Git ≥ 2.25 voraus); Abgleich von `ghcr.io/alexbelgium/gitea-{arch}` für AMD64/AArch64 und Version `28.3.0`.
+- [ ] Git-Version im tatsächlich verwendeten Image verifizieren (Gitea 28 setzt Git ≥ 2.25 voraus); Abgleich von `ghcr.io/alexbelgium/gitea-{arch}` für AMD64/AArch64 und Version `28.4.0`.
 - [ ] Eventuelle individuelle Templates, Webhooks, Mirroring, CI-Secrets und Proxy-Regeln dokumentieren. Live-Benachrichtigungen benötigen künftig den WebSocket-Pfad `/-/ws`; Weiterleitung von Upgrade-/Connection-Headern am Reverse Proxy prüfen.
 
 ## Zwischenmaßnahmen bis zum Gitea-28-Upgrade
@@ -54,6 +56,16 @@ Freigabe-/Isolation für fremden Quellcode.
 Quellen: [Offizielle Gitea 28.0.0 Release-Notes](https://blog.gitea.com/release-of-28.0.0/)
 und [Gitea 28.3.0](https://blog.gitea.com/release-of-28.3.0/).
 
+## Reproduzierbare Image-Prüfung
+
+Der Workflow `Gitea upstream image verification` liest den gepinnten Tag aus `gitea/config.yaml`, lädt beide vorgesehenen HA-Images (`linux/amd64`, `linux/arm64`), prüft die Architektur und protokolliert die Repository-Digests. Es werden keine Container gestartet und keine Images veröffentlicht. Ein erfolgreicher Workflow belegt nur Image-Verfügbarkeit und Architektur; Git-Version, Restore, DB-Migration und Live-Abnahme bleiben Pflichtprüfungen.
+
+## Synthetischer SQLite-Migrations- und Restore-Test (CI)
+
+Die zusätzlichen AMD64- und emulierten ARM64-Jobs verwenden die gepinnten AlexBelgium-Images 1.27.2 und 28.4.0, verifiziert Gitea- und Git-Version, erzeugt einen künstlichen Benutzer, ein privates Repository und ein Issue in einer temporären SQLite-Datenbank. Er prüft Datenbankintegrität, API-Datensätze und Git-Objekte vor/nach der Migration und nach Rücksicherung eines konsistenten, getrennten Snapshots. Ein vor der Migration angelegter synthetischer PAT muss in jeder Phase ein privates Repository klonen und einen isolierten Testbranch anlegen und löschen können; anonymer Zugriff muss abgelehnt werden. Container laufen mit `--network none`, ohne Host-Port oder Supervisor-Zugriff. Das Testverfahren ist auf ephemere GitHub-Actions-Runner beschränkt.
+
+**Abgrenzung:** Es wird nur die Gitea-Runtime des tatsächlichen HA-Images getestet, nicht der HA/S6-Startwrapper, physische ARM64-Installation, externe Datenbanken, echte `app.ini`, SSH, Runner, Webhooks oder produktive Daten. Auch bei grüner CI bleiben Gate 1–3 und die unabhängige Freigabe Pflicht. Falls zuerst 1.27.3 installiert wird, die CI-Ausgangsversion entsprechend ergänzen und erneut testen.
+
 ## Backup und Wiederherstellung (Gate 1)
 
 1. Wartungsfenster definieren; aktive Pushes, Webhooks, Mirrors und Actions-Jobs pausieren.
@@ -73,7 +85,7 @@ und [Gitea 28.3.0](https://blog.gitea.com/release-of-28.3.0/).
 | Web UI | Externe URL, Login, Issues/PR, Benachrichtigungen einschließlich `/-/ws` |
 | Daten/Integrität | Repository-Anzahl, Datenbank-Migration, Anhänge, LFS, Packages und ggf. Spiegel |
 | API/MCP | Gitea-Token, `tools/list`, strukturierte Dateiantworten, `read_only`, kontrollierter Schreibtest |
-| Actions | Runner-Registrierung bleibt nutzbar, `ha-runner:host`, `builtin:checkout`, Joblogs/Artefakte, Freigabe untrusted PRs |
+| Actions | Runner-Registrierung bleibt nutzbar, `ha-runner:host`, gepinnter Checkout (bzw. vor dem Runner-6-Wechsel noch `builtin:checkout`), Joblogs/Artefakte, Freigabe untrusted PRs |
 | Netz | Egress-Migration/Mirror/Webhooks gegen zulässige und bewusst unzulässige Hosts |
 | Historie | Aufbewahrungseinstellung und Archiv-/Audit-Anforderungen verifiziert |
 

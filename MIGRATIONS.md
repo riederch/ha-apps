@@ -1,5 +1,14 @@
 # Migrationen
 
+## 2026-12-09 – Gitea `1.27.2` → `28.4.0` (Draft, deployment blocked)
+
+- Security maintenance release; upstream AlexBelgium manifest lists `28.4.0`. No widened privileges or schema changes in the wrapper.
+- Preflight, real installation configuration, image architecture/pull verification, consistent backup including external data, isolated restore and acceptance are mandatory before merge or rollout; see `docs/gitea-28-migration-plan.md`. These are not verified yet.
+- Verify ROOT_URL, Egress, Actions retention, login, SSH/HTTPS clone and push, API/MCP, runner and workflow compatibility. On failure restore matching pre-upgrade data, config and DB together before restarting 1.27.2.
+
+Sources: https://blog.gitea.com/release-of-28.4.0/ and https://github.com/alexbelgium/hassio-addons/tree/master/gitea
+
+
 ## 2026-12-10 – Gitea Runner `5.4.1-rch1` → `5.4.1-rch2` (Node.js bridge)
 
 - Retain the 5.4.1 runtime and built-in checkout; add Alpine Node.js 24 for pinned checkout v5.1.0. No new HA permissions or persistent state changes.

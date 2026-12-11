@@ -46,7 +46,7 @@ Bestehende Installationen werden bei Versionswechseln nach Möglichkeit ohne man
 
 ## Aktuelle Runtime-Stände
 
-- Gitea: `1.27.2`
+- Gitea: `28.4.0`
 - Gitea MCP: `1.13.0`
 - Gitea Runner: `5.4.1` (App `5.4.1-rch2`, bereinigte Job-Prozessumgebung und Node.js 24 als Migrationsbrücke)
 - Vaultwarden: `1.37.5`
